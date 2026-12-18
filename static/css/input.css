@@ -430,6 +430,14 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 
+.dashboard-maintenance {
+  align-self: stretch;
+  contain: size;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
 .dashboard-counts {
   display: grid;
   gap: 1rem;
@@ -454,6 +462,24 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   flex: 1 1 13rem;
   min-width: min(100%, 9rem);
   max-width: 28rem;
+}
+
+.worklist-toolbar.compact-filter-toolbar .filter-search {
+  flex: 0 1 clamp(10rem, 27cqi, 18rem);
+}
+
+.worklist-toolbar .worklist-status-select {
+  width: 8rem;
+}
+
+.worklist-page {
+  container-type: inline-size;
+}
+
+@container (width < 42rem) {
+  .worklist-page-header {
+    flex-direction: column;
+  }
 }
 
 .filter-search input {

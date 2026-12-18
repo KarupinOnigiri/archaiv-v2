@@ -30,7 +30,7 @@
        cards/table as ITS OWN children. Without a spacing class of its own
        those three sat flush against each other with no gap at all,
        unlike every other page's section stack. -->
-  <div id="monitoring-log-view" class="space-y-6">
+  <div id="monitoring-log-view" class="space-y-6" data-today="{{ today }}" data-yesterday="{{ yesterday }}">
 
   <!-- Stat cards - each one is itself a classification filter button, see
        monitoring/_stat_cards.html. -->
@@ -94,7 +94,7 @@
           </select>
         </div>
 
-        <button type="button" id="clear-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllMonitoringFilters()" data-tooltip="Clear filters (Esc)" aria-label="Clear filters">
+        <button type="button" id="clear-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllMonitoringFilters()" data-tooltip="Reset filters (Esc)" aria-label="Reset filters">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
           <span id="clear-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
         </button>
@@ -390,33 +390,19 @@ function clearMonitoringSearch() {
 // one-off drift from that shared convention, fixed per explicit feedback
 // that active-filter highlighting should be consistent everywhere.
 function setDateQuickBtnActive(btn, active) {
+  btn.setAttribute('aria-pressed', String(active));
   btn.classList.toggle('border-primary', active);
   btn.classList.toggle('bg-primary/10', active);
   btn.classList.toggle('text-primary', active);
   btn.classList.toggle('text-base-content/70', !active);
 }
 
-// Sets since/until to a preset range and fires the change event so this
-// behaves exactly like picking the dates by hand. 'all' clears both --
-// same pattern as transactions.html's applyDateQuickFilter, extended with
-// 'all' since it's also Monitoring's own default range (routes/pages.py) -
-// unlike Transactions, clicking it has to actively clear back to that
-// default rather than just being one preset among several.
+// Use the server's calendar because it timestamps the RFID events.
 function applyMonitoringDateFilter(which) {
   const since = document.getElementById('monitoring-since-filter');
   const until = document.getElementById('monitoring-until-filter');
-  const toIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-
-  if (which === 'all') {
-    since.value = '';
-    until.value = '';
-  } else if (which === 'today') {
-    since.value = until.value = toIso(new Date());
-  } else if (which === 'yesterday') {
-    const d = new Date();
-    d.setDate(d.getDate() - 1);
-    since.value = until.value = toIso(d);
-  }
+  const dates = document.getElementById('monitoring-log-view').dataset;
+  since.value = until.value = dates[which] || '';
   since.dispatchEvent(new Event('change', { bubbles: true }));
   // Updates the quick-filter button highlight immediately, synchronously -
   // not relying solely on the table's own htmx:afterSwap round-trip
@@ -481,10 +467,11 @@ function getMonitoringFilterParams() {
 }
 
 function clearAllMonitoringFilters() {
+  const today = document.getElementById('monitoring-log-view').dataset.today;
   document.getElementById('monitoring-search').value = '';
   document.getElementById('monitoring-classification-filter').value = '';
-  document.getElementById('monitoring-since-filter').value = '';
-  document.getElementById('monitoring-until-filter').value = '';
+  document.getElementById('monitoring-since-filter').value = today;
+  document.getElementById('monitoring-until-filter').value = today;
   refreshMonitoringTable();
 }
 
@@ -529,28 +516,16 @@ function syncMonitoringFilterUi() {
   document.getElementById('monitoring-search').classList.toggle('rounded-r-(--radius-field)', !q);
   document.getElementById('monitoring-date-clear-btn').disabled = !since && !until;
 
-  // Highlights whichever quick-filter button matches the current range
-  // exactly (same approach as transactions.html) - All time is the implicit
-  // default (routes/pages.py's monitoring_page), so it lights up on first
-  // load without needing a click.
-  const toIso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-  const todayIso = toIso(new Date());
-  const yesterdayDate = new Date();
-  yesterdayDate.setDate(yesterdayDate.getDate() - 1);
-  const yesterdayIso = toIso(yesterdayDate);
-  const singleDay = since !== '' && since === until;
-
-  setDateQuickBtnActive(document.getElementById('monitoring-date-quick-today-btn'), singleDay && since === todayIso);
-  setDateQuickBtnActive(document.getElementById('monitoring-date-quick-yesterday-btn'), singleDay && since === yesterdayIso);
+  const { today, yesterday } = document.getElementById('monitoring-log-view').dataset;
+  const isToday = since === today && until === today;
+  setDateQuickBtnActive(document.getElementById('monitoring-date-quick-today-btn'), isToday);
+  setDateQuickBtnActive(document.getElementById('monitoring-date-quick-yesterday-btn'), since === yesterday && until === yesterday);
   setDateQuickBtnActive(document.getElementById('monitoring-date-quick-all-btn'), since === '' && until === '');
 
   let activeCount = 0;
   if (q) activeCount++;
   if (classification) activeCount++;
-  // Blank since/until IS the default (all time) now, so unlike the old
-  // today-default, there's no special case needed here - any non-blank
-  // value on either field is genuinely a filter the staff member applied.
-  if (since || until) activeCount++;
+  if (!isToday) activeCount++;
 
   const clearBtn = document.getElementById('clear-filters-btn');
   clearBtn.classList.toggle('hidden', activeCount === 0);

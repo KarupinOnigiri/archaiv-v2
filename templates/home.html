@@ -106,7 +106,7 @@
         <h2 id="dashboard-maintenance-heading" class="font-semibold text-sm">Maintenance Due</h2>
         <a href="/assets?maintenance_due=1" aria-label="Maintenance Due" class="text-xs text-primary font-medium hover:underline">View all</a>
       </div>
-      <div class="max-h-52 overflow-y-auto space-y-0.5">
+      <div class="min-h-0 flex-1 overflow-y-auto space-y-0.5">
         {% for a in dash_maintenance_due %}
         <a href="/assets?q={{ a.asset_id }}"
            class="flex items-start gap-2 py-1.5 px-1 rounded-lg hover:bg-base-200/60 transition-colors">

@@ -2,6 +2,8 @@
 render lang ug template with initial context, ang actual table data kay
 gikan sa htmx partials sa laing routes files."""
 
+from datetime import date, timedelta
+
 from flask import Blueprint, render_template, request, g, redirect, url_for
 from database import get_db_connection
 from services.auth_service import login_required, roles_required, feature_required, require_session
@@ -270,15 +272,13 @@ def monitoring_page():
     if classification not in ("", "authorized", "unauthorized", "unknown_tag"):
         classification = ""
 
-    # All time by default (blank since/until) - matches
-    # monitoring_service.get_monitoring_stat_cards' own all-time scope now,
-    # so the whole page opens on one consistent baseline instead of stat
-    # cards showing everything while the table underneath only shows today.
-    # Used to default to today specifically; templates/monitoring.html's
-    # syncMonitoringFilterUi()/applyMonitoringDateFilter() have their own
-    # matching update for what counts as "the default, not an active filter".
+    # RFID timestamps use the server's local date. Explicit date bounds, including
+    # empty values for All time, take precedence over the page's default.
+    today = date.today()
     since = request.args.get("since", "")
     until = request.args.get("until", "")
+    if "since" not in request.args and "until" not in request.args:
+        since = until = today.isoformat()
 
     q = request.args.get("q", "")
 
@@ -296,6 +296,8 @@ def monitoring_page():
         limit=limit,
         offset=offset,
         classification=classification,
+        today=today.isoformat(),
+        yesterday=(today - timedelta(days=1)).isoformat(),
         since=since,
         until=until,
         q=q,

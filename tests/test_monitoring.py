@@ -15,6 +15,8 @@ migrations/0001_initial.sql) - so there is no "role that can't view
 Monitoring" to write a negative test against; every staff account can.
 """
 
+from datetime import date
+
 from services import monitoring_service
 from tests.conftest import TEST_PASSWORD, login_as
 
@@ -1088,17 +1090,31 @@ def test_monitoring_page_blocked_when_feature_disabled(as_admin):
     assert resp.status_code == 302  # feature_required's default: redirect to dashboard
 
 
-def test_monitoring_page_defaults_date_range_to_all_time(as_admin, conn):
-    """Used to default to today specifically - changed to all time so the
-    page opens on one consistent baseline with get_monitoring_stat_cards'
-    own all-time scope (see that function's docstring)."""
+def test_monitoring_page_defaults_date_range_to_today(as_admin, conn):
     client, csrf, _ = as_admin
     enable_monitoring(conn)
     resp = client.get("/monitoring")
     assert resp.status_code == 200
     body = resp.data.decode()
-    since_input = body.split('id="monitoring-since-filter"')[1].split(">")[0]
-    assert 'value=""' in since_input
+    for field in ("since", "until"):
+        input_html = body.split(f'id="monitoring-{field}-filter"')[1].split(">")[0]
+        assert f'value="{date.today().isoformat()}"' in input_html
+
+
+def test_monitoring_page_honors_explicit_blank_and_one_sided_dates(as_admin, conn):
+    client, _, _ = as_admin
+    enable_monitoring(conn)
+    for query, since, until in (
+        ("since=&until=", "", ""),
+        ("since=2026-01-02", "2026-01-02", ""),
+        ("until=2026-01-02", "", "2026-01-02"),
+    ):
+        resp = client.get("/monitoring?" + query)
+        assert resp.status_code == 200
+        body = resp.get_data(as_text=True)
+        for field, value in (("since", since), ("until", until)):
+            input_html = body.split(f'id="monitoring-{field}-filter"')[1].split(">")[0]
+            assert f'value="{value}"' in input_html
 
 
 def test_monitoring_date_quick_filter_uses_shared_soft_tint_highlight(as_admin, conn):
