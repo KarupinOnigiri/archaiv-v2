@@ -84,7 +84,7 @@
         <div class="flex items-center gap-3">
           <div class="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
             {% if row.photo_path %}
-            <img src="{{ url_for('static', filename=row.photo_path) }}" alt="" class="w-full h-full object-cover">
+            <img loading="lazy" decoding="async" src="{{ url_for('static', filename=row.photo_path) }}" alt="" class="w-full h-full object-cover">
             {% else %}
             <span class="text-[10px] font-semibold text-primary">{{ row.first_name[0] | upper }}</span>
             {% endif %}

@@ -783,15 +783,21 @@ function formatDetectedAtTime(dbTimestamp) {
 }
 
 async function fetchMonitoringTrends() {
+  const view = document.getElementById('monitoring-trends-view');
+  if (!view) return;
+  if (view.pendingTrends) view.pendingTrends.abort();
+  const controller = new AbortController();
+  view.pendingTrends = controller;
   const params = getMonitoringFilterParams();
   params.delete('q'); // trends aggregate over classification/date only, not free-text search
   const exportLink = document.getElementById('trend-rfid-response-export-link');
   if (exportLink) exportLink.href = '/api/v1/monitoring/trends/rfid-response-timing.csv?' + params.toString();
   try {
-    const res = await fetch('/api/v1/monitoring/trends?' + params.toString());
+    const res = await fetch('/api/v1/monitoring/trends?' + params.toString(), {signal: controller.signal});
     if (res.status === 401) { showSessionTimeoutModal(); return; }
     if (!res.ok) return;
     const data = await res.json();
+    if (!view.isConnected || controller.signal.aborted) return;
     renderDailyVolumeChart(data.daily_volume);
     renderHourlyChart(data.hourly_distribution);
     renderUnknownRateChart(data.unknown_tag_rate);
@@ -1080,6 +1086,8 @@ function renderUnknownRateChart(rows) {
   document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
     if (!e.detail.elt.contains(trendsView)) return;
     observer.disconnect();
+    if (trendsView.pendingTrends) trendsView.pendingTrends.abort();
+    Object.keys(MONITORING_TRENDS_CHARTS).forEach(destroyMonitoringChart);
     document.removeEventListener('htmx:beforeCleanupElement', cleanup);
   });
 })();
