@@ -432,14 +432,15 @@ function applyMonitoringDateFilter(which) {
 // way the live event rows do, so they stay on the slower "user actually
 // did something" cadence instead - a filter change or the manual refresh
 // button below, same as before the 1s auto-poll existed.
-function refreshMonitoringTableOnly() {
+function refreshMonitoringTableOnly(background = false) {
   const table = document.querySelector('#monitoring-table-container table');
   const params = getMonitoringFilterParams();
   params.set('limit', (table && table.dataset.limit) || '{{ limit }}');
   params.set('offset', (table && table.dataset.offset) || '{{ offset }}');
   params.set('sort_by', (table && table.dataset.sortBy) || '{{ sort_by }}');
   params.set('sort_dir', (table && table.dataset.sortDir) || '{{ sort_dir }}');
-  htmx.ajax('GET', '/api/v1/monitoring/table', {
+  return htmx.ajax('GET', '/api/v1/monitoring/table', {
+    headers: background ? {'X-Monitoring-Poll':'1'} : {},
     target: '#monitoring-table-container',
     swap: 'innerHTML',
     values: Object.fromEntries(params)
@@ -589,7 +590,11 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
 // SQLite + the RFID listener's own writes don't have the headroom for
 // 10 req/s per open tab). Only polls while the Log tab is actually
 // visible - no point hitting the DB every second while looking at Trends.
-setInterval(function () {
+(function startLogPolling() {
+  const view = document.getElementById('monitoring-log-view');
+  let tableBusy = false, countsBusy = false;
+  const tableTimer = setInterval(async function () {
+  if (document.hidden || !view.isConnected || tableBusy) return;
   if (document.getElementById('monitoring-log-view').classList.contains('hidden')) return;
   const container = document.getElementById('monitoring-table-container');
   // Skip this tick entirely if a REAL user-triggered request (page-size
@@ -624,7 +629,9 @@ setInterval(function () {
   // result arrives and corrects it - distracting while actively typing,
   // even though nothing is technically "wrong" a second later.
   if (document.activeElement === document.getElementById('monitoring-search')) return;
-  refreshMonitoringTableOnly();
+  tableBusy = true;
+  try { await refreshMonitoringTableOnly(true); }
+  finally { tableBusy = false; }
 }, 1000);
 
 // Same 1s live-update goal as the table poll above, but for the stat
@@ -644,6 +651,7 @@ async function pollMonitoringStatCounts() {
     const res = await fetch('/api/v1/monitoring/stat-cards/counts');
     if (!res.ok) return; // best-effort - a hiccup here shouldn't interrupt anyone
     const counts = await res.json();
+    if (!view.isConnected) return;
     document.getElementById('stat-count-total').textContent = counts.stat_total;
     document.getElementById('stat-count-authorized').textContent = counts.stat_authorized;
     document.getElementById('stat-count-unauthorized').textContent = counts.stat_unauthorized;
@@ -653,10 +661,20 @@ async function pollMonitoringStatCounts() {
   }
 }
 
-setInterval(function () {
+const countTimer = setInterval(async function () {
+  if (document.hidden || !view.isConnected || countsBusy) return;
   if (document.getElementById('monitoring-log-view').classList.contains('hidden')) return;
-  pollMonitoringStatCounts();
+  countsBusy = true;
+  try { await pollMonitoringStatCounts(); }
+  finally { countsBusy = false; }
 }, 1000);
+  document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
+    if (!e.detail.elt.contains(view)) return;
+    clearInterval(tableTimer);
+    clearInterval(countTimer);
+    document.removeEventListener('htmx:beforeCleanupElement', cleanup);
+  });
+})();
 
 setTimeout(syncMonitoringFilterUi, 0);
 
@@ -1051,10 +1069,20 @@ function renderUnknownRateChart(rows) {
 
 // Re-render trend charts on theme toggle, same reasoning as reports.html's
 // equivalent observer - Chart.js reads colors once at creation time.
-new MutationObserver(function () {
+(function observeMonitoringTheme() {
+  const trendsView = document.getElementById('monitoring-trends-view');
+  const observer = new MutationObserver(function () {
+  if (!trendsView.isConnected) return;
   if (document.getElementById('monitoring-trends-view').classList.contains('hidden')) return;
   fetchMonitoringTrends();
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+});
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
+    if (!e.detail.elt.contains(trendsView)) return;
+    observer.disconnect();
+    document.removeEventListener('htmx:beforeCleanupElement', cleanup);
+  });
+})();
 
 window.pageKeydownHandler = function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey) return;

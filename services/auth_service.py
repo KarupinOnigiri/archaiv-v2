@@ -61,6 +61,15 @@ def require_session(conn):
         conn.commit()
         return None, (jsonify({"error": "This staff account is not active"}), 403)
 
+    # Background refresh must still pass all checks above, but is not user activity.
+    if request.method == "GET" and (
+        request.endpoint in {"monitoring.view_alarm_status", "monitoring.view_alarm_banner",
+                             "monitoring.view_monitoring_stat_counts"}
+        or (request.endpoint == "monitoring.view_monitoring_table"
+            and request.headers.get("X-Monitoring-Poll") == "1")
+    ):
+        return staff, None
+
     conn.execute(
         "UPDATE sessions SET last_active_at = datetime('now', 'localtime') WHERE token = ?",
         (token,),
