@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_filter_disclosure.html" import filter_disclosure %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
 
@@ -98,9 +99,7 @@
           <span id="clear-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
         </button>
 
-        <details class="filter-disclosure" {% if since or until %}open{% endif %}>
-          <summary class="btn btn-outline btn-sm">More filters</summary>
-          <div class="filter-disclosure-fields">
+        {% call filter_disclosure("monitoring-extra-filters") %}
             <div id="monitoring-date-filters" class="join rounded-lg transition-shadow" data-tooltip="Detected date range">
               <button type="button" id="monitoring-date-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
                       onclick="applyMonitoringDateFilter('all')" aria-label="Clear date range filter" data-tooltip="Clear date range filter">
@@ -154,8 +153,7 @@
                 All time
               </button>
             </div>
-          </div>
-        </details>
+        {% endcall %}
 
         <span id="table-spinner" class="htmx-indicator loading loading-spinner loading-sm text-primary"></span>
       </div>
@@ -916,7 +914,7 @@ function drawRfidResponseTable() {
   const rows = events.map((e) => `
     <tr class="border-t border-base-200">
       <td class="py-1.5 text-sm whitespace-nowrap">${formatDetectedAtFull(e.detected_at)}</td>
-      <td class="py-1.5 text-sm font-mono">${escapeHtml(e.rfid_tag_scanned)}</td>
+      <td class="py-1.5 text-sm font-mono break-all">${escapeHtml(e.rfid_tag_scanned)}</td>
       <td class="py-1.5 text-sm capitalize">${e.classification.replace('_', ' ')}</td>
       <td class="py-1.5 text-sm">${formatMs(e.ack_response_ms)}</td>
       <td class="py-1.5 text-sm">${e.alarm_activated ? formatMs(e.alarm_activation_ms) : '-'}</td>
@@ -938,8 +936,16 @@ function drawRfidResponseTable() {
   }).join('');
 
   el.innerHTML = `
-    <div class="overflow-auto" style="max-height: 480px">
-      <table class="table table-sm w-full">
+    <div class="timing-log-scroll" role="region" aria-label="RFID timing log" tabindex="0">
+      <table class="table table-sm w-full table-fixed">
+        <colgroup>
+          <col style="width: 24%">
+          <col style="width: 22%">
+          <col style="width: 16%">
+          <col style="width: 12%">
+          <col style="width: 15%">
+          <col style="width: 11%">
+        </colgroup>
         <thead><tr>
           <th class="sticky top-0 z-10 bg-base-100 text-xs font-semibold text-base-content/50 py-1.5">Detected At</th>
           <th class="sticky top-0 z-10 bg-base-100 text-xs font-semibold text-base-content/50 py-1.5">Tag</th>

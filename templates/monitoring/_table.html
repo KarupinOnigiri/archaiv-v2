@@ -25,7 +25,7 @@
 {% endmacro %}
 
 <div class="monitoring-table-scroll" role="region" aria-label="Monitoring log" tabindex="0">
-<table class="table table-sm w-full table-fixed"
+<table class="table table-sm w-full table-fixed monitoring-log-table"
        data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}"
        data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}">
   <thead>
@@ -37,8 +37,8 @@
       {{ sort_header("CATEGORY", "category", "9%") }}
       {{ sort_header("BARCODE", "barcode", "9%") }}
       {{ sort_header("CLASSIFICATION", "classification", "11%") }}
-      {{ sort_header("BORROWER", "member_name", "19%") }}
-      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300" style="width: 10%">ALARM</th>
+      {{ sort_header("BORROWER", "member_name", "14%") }}
+      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300" style="width: 15%">ALARM</th>
     </tr>
   </thead>
   <tbody>
@@ -77,8 +77,7 @@
       </td>
       <td class="py-2 text-sm truncate">
         {% if event.first_name %}
-        <span class="text-base-content/70">{{ full_name(event.first_name, event.last_name, event.middle_name, event.suffix) }}</span>
-        <span class="block text-xs font-mono table-secondary">{{ event.member_barcode }}</span>
+        <span class="text-base-content/70" title="{{ event.member_barcode }}">{{ full_name(event.first_name, event.last_name, event.middle_name, event.suffix) }}</span>
         {% else %}
         <span class="text-base-content/30">-</span>
         {% endif %}
@@ -87,9 +86,8 @@
         {% if not event.alarm_activated %}
         <span class="text-base-content/40">&ndash;</span>
         {% elif event.alarm_deactivated_at %}
-        <span class="record-table-status record-table-status-success">Cleared</span>
-        <span class="block text-xs table-secondary mt-0.5">
-          {{ event.alarm_deactivated_at | format_date }}{% if event.deactivated_by_username %} by @{{ event.deactivated_by_username }}{% endif %}
+        <span class="record-table-status record-table-status-success" {% if event.deactivated_by_username %}title="Cleared by @{{ event.deactivated_by_username }}"{% endif %}>
+          Cleared{% if event.deactivated_by_username %} by @{{ event.deactivated_by_username }}{% endif %}
         </span>
         {% else %}
         <span class="record-table-status record-table-status-error">Active</span>

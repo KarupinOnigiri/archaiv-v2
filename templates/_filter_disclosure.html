@@ -1,0 +1,9 @@
+{% macro filter_disclosure(panel_id) %}
+<div class="filter-disclosure">
+  <button type="button" class="btn btn-outline btn-sm filter-disclosure-toggle"
+          aria-expanded="false" aria-controls="{{ panel_id }}">More filters</button>
+  <div class="filter-disclosure-fields" id="{{ panel_id }}">
+    {{ caller() }}
+  </div>
+</div>
+{% endmacro %}

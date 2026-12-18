@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_filter_disclosure.html" import filter_disclosure %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
 
@@ -125,9 +126,7 @@
           <span id="clear-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
         </button>
 
-        <details class="filter-disclosure" {% if request.args.get('time_out_from') or request.args.get('time_out_to') %}open{% endif %}>
-          <summary class="btn btn-outline btn-sm">More filters</summary>
-          <div class="filter-disclosure-fields">
+        {% call filter_disclosure("transactions-extra-filters") %}
             <div id="date-filters" class="join rounded-lg transition-shadow" data-tooltip="Time out range">
               <button type="button" id="date-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
                       onclick="clearDateFilter()" aria-label="Clear time out range filter" data-tooltip="Clear time out range filter" disabled>
@@ -177,8 +176,7 @@
                 Yesterday
               </button>
             </div>
-          </div>
-        </details>
+        {% endcall %}
 
       </div>
 

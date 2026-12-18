@@ -420,15 +420,39 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   background: var(--color-base-100);
 }
 
-.dashboard-priorities {
+.dashboard-overview {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  align-items: start;
   gap: 1rem;
+}
+
+.dashboard-overview:has(.dashboard-maintenance) {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+}
+
+.dashboard-counts {
+  display: grid;
+  gap: 1rem;
+}
+
+.dashboard-stat-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.dashboard-stat-grid > a {
+  min-height: 5.5rem;
+}
+
+.compact-filter-toolbar {
+  position: relative;
+  container-type: inline-size;
 }
 
 .compact-filter-toolbar .filter-search {
   flex: 1 1 13rem;
-  min-width: min(100%, 12rem);
+  min-width: min(100%, 9rem);
   max-width: 28rem;
 }
 
@@ -437,27 +461,16 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   min-width: 0;
 }
 
-.filter-disclosure {
-  min-width: 0;
-  max-width: 100%;
+.filter-disclosure,
+.filter-disclosure-fields {
+  display: contents;
 }
 
-.filter-disclosure[open] {
-  flex-basis: 100%;
-}
-
-.filter-disclosure summary {
-  display: inline-flex;
-  align-items: center;
-  gap: .5rem;
-  list-style: none;
-}
-
-.filter-disclosure summary::-webkit-details-marker {
+.filter-disclosure-toggle {
   display: none;
 }
 
-.filter-disclosure summary::after {
+.filter-disclosure-toggle::after {
   content: "";
   width: .4rem;
   height: .4rem;
@@ -466,19 +479,40 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   transform: translateY(-.1rem) rotate(45deg);
 }
 
-.filter-disclosure[open] summary::after {
+.filter-disclosure-toggle[aria-expanded="true"]::after {
   transform: translateY(.1rem) rotate(225deg);
 }
 
-.filter-disclosure-fields {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .625rem;
-  margin-top: .625rem;
-  padding: .625rem .75rem;
-  border: 1px solid var(--color-panel-border);
-  border-radius: .625rem;
+@container (width < 68rem) {
+  .filter-disclosure-toggle {
+    display: inline-flex;
+    gap: .5rem;
+  }
+
+  .filter-disclosure-fields {
+    display: none;
+  }
+
+  .compact-filter-toolbar:has(.filter-disclosure-toggle[aria-expanded="true"]) {
+    z-index: 11;
+  }
+
+  .filter-disclosure-toggle[aria-expanded="true"] + .filter-disclosure-fields {
+    position: absolute;
+    inset-inline-end: 0;
+    top: calc(100% + .5rem);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    width: max-content;
+    max-width: 100%;
+    gap: .625rem;
+    padding: .625rem .75rem;
+    border: 1px solid var(--color-panel-border);
+    border-radius: .625rem;
+    background: var(--color-base-100);
+    box-shadow: 0 6px 20px color-mix(in oklab, black 14%, transparent);
+  }
 }
 
 @media (width < 64rem) {
@@ -489,6 +523,33 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   .monitoring-table-scroll table {
     min-width: 52rem;
   }
+}
+
+.monitoring-log-table tbody tr {
+  height: 2.5rem;
+}
+
+.monitoring-log-table tbody td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.monitoring-log-table .record-table-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+
+.timing-log-scroll {
+  max-height: 30rem;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.timing-log-scroll table {
+  min-width: 46rem;
 }
 
 /* The three list pages with compact toolbars also fit tablet-width windows. */
@@ -627,7 +688,7 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
 }
 
 :is(#main-content, #content-header, #sidebar-nav, #modal-container)
-  :is(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+  :is(button, a[href], input, select, textarea, summary, [tabindex]):not(.auth-field-input):focus-visible {
   outline: 2px solid color-mix(in oklab, var(--color-primary) 60%, var(--color-base-content));
   outline-offset: 2px;
 }

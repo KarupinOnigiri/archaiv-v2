@@ -44,9 +44,11 @@
             id="username-field"
             value="{{ username or '' }}"
             autocomplete="username"
+            spellcheck="false"
+            autocapitalize="none"
             autofocus
             placeholder="Username or Barcode ID"
-            class="grow bg-transparent border-none outline-none focus:outline-none"
+            class="auth-field-input grow bg-transparent border-none outline-none focus:outline-none"
           >
           <!-- Only shown once an RFID lookup is actually in flight - 150ms show-delay
                (same convention as base.html's tooltip) so it doesn't flicker on for fast lookups. -->
@@ -104,7 +106,7 @@
               id="password-field"
               autocomplete="current-password"
               placeholder="Password"
-              class="grow bg-transparent border-none outline-none focus:outline-none"
+              class="auth-field-input grow bg-transparent border-none outline-none focus:outline-none"
             >
             <button
               type="button"

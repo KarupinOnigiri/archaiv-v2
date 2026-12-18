@@ -2475,6 +2475,26 @@
      ui.min.js.map ships alongside it so browser devtools can still map
      back to readable source/line numbers when debugging in production. -->
 <script src="{{ asset_url('js/ui.min.js') }}"></script>
+<script>
+  document.addEventListener('click', (event) => {
+    const toggle = event.target.closest('.filter-disclosure-toggle');
+    const open = document.querySelector('.filter-disclosure-toggle[aria-expanded="true"]');
+    if (open && !open.parentElement.contains(event.target)) {
+      open.setAttribute('aria-expanded', 'false');
+    }
+    if (toggle) toggle.setAttribute('aria-expanded', toggle.getAttribute('aria-expanded') !== 'true');
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    const open = document.querySelector('.filter-disclosure-toggle[aria-expanded="true"]');
+    if (!open || !open.getClientRects().length || document.querySelector('dialog[open], .modal-open')) return;
+    open.setAttribute('aria-expanded', 'false');
+    open.focus();
+    event.preventDefault();
+    event.stopPropagation();
+  }, true);
+</script>
 
 <!-- Made by Artcin/Karupin/artkaru -->
 </body>
