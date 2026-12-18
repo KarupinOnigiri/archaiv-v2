@@ -5,6 +5,7 @@ lives in exactly one place.
 """
 
 import logging
+import threading
 
 import requests
 
@@ -14,6 +15,15 @@ logger = logging.getLogger(__name__)
 
 _TIMEOUT_SECONDS = 5
 _HEADERS = {"Content-Type": "application/json"}
+
+
+_sessions = threading.local()
+
+
+def _session():
+    if not hasattr(_sessions, "client"):
+        _sessions.client = requests.Session()
+    return _sessions.client
 
 
 def _headers():
@@ -50,7 +60,7 @@ def record_detection(rfid_tag_scanned, client_detected_at_ms=None, rssi_dbm=None
     if rssi_dbm is not None:
         payload["rssi_dbm"] = rssi_dbm
     try:
-        response = requests.post(
+        response = _session().post(
             url,
             json=payload,
             headers=_headers(),
@@ -80,7 +90,7 @@ def report_rssi_peak(event_id, rssi_dbm):
 
     url = f"{config.APP_BASE_URL}/api/v1/rfid-events/{event_id}/rssi-peak"
     try:
-        response = requests.post(
+        response = _session().post(
             url,
             json={"rssi_dbm": rssi_dbm},
             headers=_headers(),
@@ -110,7 +120,7 @@ def deactivate_alarm(rfid_id):
 
     url = f"{config.APP_BASE_URL}/api/v1/rfid-events/deactivate"
     try:
-        response = requests.post(
+        response = _session().post(
             url,
             json={"rfid_id": rfid_id},
             headers=_headers(),
@@ -153,7 +163,7 @@ def report_alarm_relay_timing(event_id, alarm_relay_activated_at_ms):
 
     url = f"{config.APP_BASE_URL}/api/v1/rfid-events/{event_id}/alarm-timing"
     try:
-        response = requests.post(
+        response = _session().post(
             url,
             json={"alarm_relay_activated_at_ms": alarm_relay_activated_at_ms},
             headers=_headers(),
@@ -182,7 +192,7 @@ def get_alarm_status():
     by the software password-override rather than a Master Key Card tap."""
     url = f"{config.APP_BASE_URL}/api/v1/monitoring/alarm-status"
     try:
-        response = requests.get(url, timeout=_TIMEOUT_SECONDS)
+        response = _session().get(url, timeout=_TIMEOUT_SECONDS)
     except requests.RequestException as e:
         logger.error(f"Failed to reach {url}: {e}")
         return None

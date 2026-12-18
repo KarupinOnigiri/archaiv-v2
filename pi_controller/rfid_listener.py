@@ -69,7 +69,7 @@ def _valid_rssi_dbm(value):
 def _report_peak_if_available(state):
     event_id = state.get("event_id")
     peak = state.get("peak")
-    if event_id is not None and peak is not None:
+    if event_id is not None and peak is not None and peak != state.get("initial"):
         api_client.report_rssi_peak(event_id, peak)
 
 
@@ -112,6 +112,7 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
         state = {
             "event_id": None,
             "peak": sample,
+            "initial": sample,
             "deadline": now + config.DEDUP_COOLDOWN_SECONDS,
             "timer": None,
         }

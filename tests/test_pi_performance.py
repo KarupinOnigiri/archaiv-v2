@@ -66,3 +66,19 @@ class PiTests(unittest.TestCase):
         self.assertIn('idx_assets_active_rfid_upper',str(db.execute('EXPLAIN QUERY PLAN '+sql,('ab',)).fetchall()))
         for time in ['2024-02-28 23:59:59','2024-02-29 00:00:00','2024-02-29 23:59:59','2024-03-01 00:00:00']:
             self.assertEqual(*db.execute("SELECT date(?)='2024-02-29', ? >= '2024-02-29' AND ? < date('2024-02-29','+1 day')",(time,)*3).fetchone())
+
+    def test_skip_unchanged_rssi(self):
+        with patch.object(listener.api_client, 'report_rssi_peak') as report:
+            listener._report_peak_if_available(dict(event_id=1, peak=-40, initial=-40))
+            report.assert_not_called()
+
+    def test_sessions_are_thread_local(self):
+        import threading
+        from pi_controller.api_client import _session
+        first = _session()
+        self.assertIs(first, _session())
+        other = []
+        t = threading.Thread(target=lambda: other.append(_session()))
+        t.start()
+        t.join()
+        self.assertIsNot(first, other[0])
