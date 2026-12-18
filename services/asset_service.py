@@ -1919,7 +1919,7 @@ def resolve_maintenance(conn, asset_id, condition, notes, staff_id, next_mainten
 # # # PREVENTIVE MAINTENANCE (proactive - date or usage-interval based) ----
 
 
-def get_maintenance_due_assets(conn, within_days=None):
+def get_maintenance_due_assets(conn, within_days=None, *, limit=-1):
     """Assets nga due (o hapit na due) para sa maintenance, bisan unsa nga
     trigger - date-based (next_maintenance_due within `within_days`, o
     overdue na kung within_days=None) o usage-based
@@ -1948,8 +1948,9 @@ def get_maintenance_due_assets(conn, within_days=None):
               )
           )
         ORDER BY assets.next_maintenance_due IS NULL, assets.next_maintenance_due, assets.name
+        LIMIT ?
         """,
-        date_params,
+        (*date_params, limit),
     ).fetchall()
     return [dict(r) for r in rows]
 

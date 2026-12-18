@@ -284,8 +284,10 @@ def get_feature_flags(conn=None):
     if owns_conn:
         conn = get_db_connection()
     try:
+        values = {row["key"]: row["value"] == "1" for row in
+                  conn.execute("SELECT key, value FROM app_settings")}
         return {
-            name: get_setting_bool(key, conn)
+            name: values.get(key, DEFAULT_FEATURE_FLAGS.get(key, True))
             for name, (key, _label) in FEATURE_FLAGS.items()
         }
     finally:

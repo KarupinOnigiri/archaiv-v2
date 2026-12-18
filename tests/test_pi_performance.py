@@ -82,3 +82,16 @@ class PiTests(unittest.TestCase):
         t.start()
         t.join()
         self.assertIsNot(first, other[0])
+
+    def test_dashboard_loan_totals(self):
+        import ast
+        root = Path(__file__).resolve().parents[1]
+        tree = ast.parse((root/'services/dashboard_service.py').read_text(encoding='utf8'))
+        sql = next(n.value for n in ast.walk(tree) if isinstance(n, ast.Constant)
+                   and isinstance(n.value, str) and 'AS overdue' in n.value)
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.execute('CREATE TABLE transactions(status TEXT,due_date TEXT)')
+        db.executemany('INSERT INTO transactions VALUES (?,?)',
+                       [('borrowed','2000-01-01'),('borrowed',None),('returned','2000-01-01')])
+        self.assertEqual(db.execute(sql).fetchone(), (2,1))

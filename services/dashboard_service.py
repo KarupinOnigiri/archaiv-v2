@@ -96,10 +96,10 @@ def get_dashboard_context(conn=None):
     loan_totals = conn.execute(
         """
         SELECT
-            SUM(CASE WHEN status = 'borrowed' THEN 1 ELSE 0 END) AS borrowed,
-            SUM(CASE WHEN status = 'borrowed' AND due_date IS NOT NULL
+            COUNT(*) AS borrowed,
+            SUM(CASE WHEN due_date IS NOT NULL
                      AND due_date < datetime('now', 'localtime') THEN 1 ELSE 0 END) AS overdue
-        FROM transactions
+        FROM transactions WHERE status = 'borrowed'
         """
     ).fetchone()
 
@@ -200,7 +200,7 @@ def get_dashboard_context(conn=None):
     # logic as get_maintenance_due_assets (date-based or usage-interval-based),
     # capped like Due Soon above.
     maintenance_lead_days = get_maintenance_reminder_lead_days(conn)
-    dash_maintenance_due = get_maintenance_due_assets(conn, within_days=maintenance_lead_days)[:10]
+    dash_maintenance_due = get_maintenance_due_assets(conn, within_days=maintenance_lead_days, limit=10)
 
     # Off by default (migration 0057) - skip the query entirely when the
     # feature's off, same reasoning as get_assets_table_context's booked-badge subquery.
