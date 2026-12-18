@@ -4,6 +4,7 @@ backup sa app_settings para dili mawala ang track bisan mag-restart.
 """
 
 import logging
+import threading
 from datetime import datetime, timedelta
 
 import backup_db
@@ -53,7 +54,21 @@ def _set_last_backup_at(conn, when):
     conn.commit()
 
 
+_backup_lock = threading.Lock()
+
+
 def run_backup_now():
+    """Serialize manual and scheduled backups in the Waitress process."""
+    if not _backup_lock.acquire(blocking=False):
+        logger.warning("Backup already in progress")
+        return False
+    try:
+        return _run_backup()
+    finally:
+        _backup_lock.release()
+
+
+def _run_backup():
     """Mag-backup dayon karon - gigamit sa scheduler UG sa "Backup Now"
     nga buton sa System page.
 
