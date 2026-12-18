@@ -22,6 +22,7 @@ particular machine genuinely has no relay to drive."
 """
 
 import logging
+import time
 
 from . import config
 
@@ -77,14 +78,16 @@ def activate():
     relay = _get_relay()
     if relay == "dry-run":
         logger.info("[DRY RUN] Alarm relay ON (GPIO %s)", config.ALARM_RELAY_GPIO_PIN)
-        return
+        return None
     if relay == _UNAVAILABLE:
         if not _warned_unavailable:
             logger.warning("Alarm relay unavailable on this machine - skipping physical activation.")
             _warned_unavailable = True
-        return
+        return None
     relay.on()
+    commanded = time.time_ns() // 1_000_000
     logger.info("Alarm relay ON (GPIO %s)", config.ALARM_RELAY_GPIO_PIN)
+    return commanded
 
 
 def deactivate():
@@ -98,14 +101,15 @@ def deactivate():
     relay = _get_relay()
     if relay == "dry-run":
         logger.info("[DRY RUN] Alarm relay OFF (GPIO %s)", config.ALARM_RELAY_GPIO_PIN)
-        return
+        return None
     if relay == _UNAVAILABLE:
         if not _warned_unavailable:
             logger.warning("Alarm relay unavailable on this machine - skipping physical deactivation.")
             _warned_unavailable = True
-        return
+        return None
     relay.off()
     logger.info("Alarm relay OFF (GPIO %s)", config.ALARM_RELAY_GPIO_PIN)
+    return True
 
 
 def cleanup():

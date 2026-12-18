@@ -55,7 +55,7 @@ def test_first_detection_and_alarm_are_immediate_then_peak_is_reported(monkeypat
         rfid_listener.api_client, "report_alarm_relay_timing", lambda *_: None
     )
     monkeypatch.setattr(
-        rfid_listener.gpio_relay, "activate", lambda: sequence.append("relay_activated")
+        rfid_listener.gpio_relay, "activate", lambda: sequence.append("relay_activated") or 123456789
     )
     monkeypatch.setattr(rfid_listener.config, "DEDUP_COOLDOWN_SECONDS", 5)
     monkeypatch.setattr(rfid_listener.threading, "Timer", FakeTimer)

@@ -141,7 +141,7 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
         logger.warning(
             f"Tag '{tag_id}' classified {classification} - activating alarm."
         )
-        gpio_relay.activate()
+        timing_ms = _set_relay(True)
         # Reported as a separate follow-up call, not part of the detection
         # response above - the relay can only be activated AFTER the app
         # already told us to, so this timestamp doesn't exist until now.
@@ -156,8 +156,7 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
         # risking a missed/late read of the NEXT physical tag - exactly the
         # detection-success-rate/response-time data this whole system
         # exists to measure accurately.
-        if event_id is not None:
-            timing_ms = int(time.time() * 1000)
+        if event_id is not None and timing_ms is not None:
             threading.Thread(
                 target=api_client.report_alarm_relay_timing,
                 args=(event_id, timing_ms),
@@ -186,34 +185,35 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
         timer.start()
 
 
+_relay_lock = threading.RLock()
+_relay_revision = 0
+_relay_state = None
+
+
+def _set_relay(active):
+    """Serialize commands. A successful on command is not a sensor measurement."""
+    global _relay_revision, _relay_state
+    with _relay_lock:
+        _relay_revision += 1
+        result = gpio_relay.activate() if active else gpio_relay.deactivate()
+        _relay_state = active if result is not None else None
+        return result
+
+
+def _sync_once():
+    with _relay_lock:
+        revision = _relay_revision
+    active = api_client.get_alarm_status()
+    with _relay_lock:
+        if (isinstance(active, bool) and revision == _relay_revision
+                and active != _relay_state):
+            _set_relay(active)
+
+
 def _sync_alarm_relay():
-    """Runs for the lifetime of the process, polling the app's alarm-status
-    endpoint and keeping the relay's physical state matching it. Tracks the
-    last-known state locally purely to avoid spamming redundant on()/off()
-    calls (and their log lines) every poll tick - gpio_relay itself is
-    idempotent either way, so this is an optimization, not a correctness
-    requirement. A failed poll (network hiccup, app briefly down) just logs
-    via api_client and is retried next tick; it never guesses and never
-    touches the relay on a failed/ambiguous read."""
-    last_known_active = None
     while True:
         time.sleep(config.ALARM_SYNC_POLL_SECONDS)
-        active = api_client.get_alarm_status()
-        if active is None:
-            continue  # poll failed - leave the relay as-is, try again next tick
-
-        if active != last_known_active:
-            if active:
-                logger.info(
-                    "Alarm-status sync: app reports an alarm is active - energizing relay."
-                )
-                gpio_relay.activate()
-            else:
-                logger.info(
-                    "Alarm-status sync: app reports no active alarm - de-energizing relay."
-                )
-                gpio_relay.deactivate()
-            last_known_active = active
+        _sync_once()
 
 
 def _handle_master_key_tap(uid):
@@ -225,7 +225,7 @@ def _handle_master_key_tap(uid):
     count = result.get("deactivated_count", 0)
     if count > 0:
         logger.info(f"Cleared {count} active alarm event(s) - de-energizing relay.")
-        gpio_relay.deactivate()
+        _set_relay(False)
     else:
         logger.info("Card accepted, but no alarm was active - nothing to clear.")
 
