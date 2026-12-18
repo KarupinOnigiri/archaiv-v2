@@ -6,6 +6,7 @@ direkta, walay staff browser session."""
 import csv
 import hmac
 import io
+import tempfile
 import os
 import time
 from datetime import datetime
@@ -319,51 +320,30 @@ def export_rfid_response_timing():
     uncapped (row_limit=None) unlike the in-page chart/table, which only
     needs the most recent slice - an export should include everything in
     the requested range, not just what's convenient to chart."""
+    # Finish reading SQLite on this request thread. Only the spooled CSV
+    # remains open during a slow download, never a database cursor.
     conn = get_db_connection()
+    output = tempfile.SpooledTemporaryFile(max_size=1024 * 1024, mode="w+b")
     try:
-        result, error = monitoring_stats_service.get_rfid_response_timing(
-            conn, request.args, row_limit=None
-        )
+        events, error = monitoring_stats_service.iter_rfid_response_timing(conn, request.args)
+        if error:
+            output.close()
+            return error
+        buf = io.TextIOWrapper(output, encoding="utf-8-sig", newline="")
+        _write_timing_csv(buf, events)
+        buf.flush()
+        buf.detach()
+        output.seek(0)
+    except Exception:
+        output.close()
+        raise
     finally:
         conn.close()
-    if error:
-        return error
 
-    buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow(
-        [
-            "Event ID",
-            "Detected At",
-            "RFID Tag",
-            "Classification",
-            "Alarm Activated",
-            "RFID Acknowledgment Response Time (ms)",
-            "Alarm Activation Response Time (ms)",
-            "Peak RSSI (dBm)",
-        ]
-    )
-    for e in result["events"]:
-        writer.writerow(
-            [
-                e["id"],
-                e["detected_at"],
-                e["rfid_tag_scanned"],
-                e["classification"],
-                "Yes" if e["alarm_activated"] else "No",
-                e["ack_response_ms"] if e["ack_response_ms"] is not None else "",
-                (
-                    e["alarm_activation_ms"]
-                    if e["alarm_activation_ms"] is not None
-                    else ""
-                ),
-                e["rssi_dbm"] if e["rssi_dbm"] is not None else "",
-            ]
-        )
-
-    response = make_response(
-        buf.getvalue().encode("utf-8-sig")
-    )  # BOM so Excel opens UTF-8 CSVs correctly
+    from werkzeug.wsgi import FileWrapper
+    from flask import Response
+    response = Response(FileWrapper(output, buffer_size=65536))
+    response.call_on_close(output.close)
     response.headers["Content-Type"] = "text/csv; charset=utf-8"
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     response.headers["Content-Disposition"] = (
@@ -540,3 +520,36 @@ def deactivate_rfid_alarm():
     if error:
         return error
     return jsonify(result)
+
+
+def _write_timing_csv(buf, events):
+    writer = csv.writer(buf)
+    writer.writerow(
+        [
+            "Event ID",
+            "Detected At",
+            "RFID Tag",
+            "Classification",
+            "Alarm Activated",
+            "RFID Acknowledgment Response Time (ms)",
+            "Alarm Activation Response Time (ms)",
+            "Peak RSSI (dBm)",
+        ]
+    )
+    for e in events:
+        writer.writerow(
+            [
+                e["id"],
+                e["detected_at"],
+                e["rfid_tag_scanned"],
+                e["classification"],
+                "Yes" if e["alarm_activated"] else "No",
+                e["ack_response_ms"] if e["ack_response_ms"] is not None else "",
+                (
+                    e["alarm_activation_ms"]
+                    if e["alarm_activation_ms"] is not None
+                    else ""
+                ),
+                e["rssi_dbm"] if e["rssi_dbm"] is not None else "",
+            ]
+        )

@@ -135,6 +135,61 @@ def get_alarm_response_times(conn, args):
     return {"events": [dict(r) for r in rows], **stats}, None
 
 
+def iter_rfid_response_timing(conn, args, row_limit=None):
+    """Read rows on the calling thread, without materializing the full result."""
+    where_sql, params, error = _since_until_where(conn, args)
+    if error:
+        return None, error
+    # SQLite's LIMIT takes -1 to mean "no limit" - row_limit=None (the
+    # export route's uncapped case) maps to that rather than omitting the
+    # clause, so this stays one query either way instead of two branches.
+    rows = conn.execute(
+        f"""
+        SELECT rfid_events.id, rfid_events.detected_at, rfid_events.rfid_tag_scanned,
+               rfid_events.classification, rfid_events.alarm_activated,
+               rfid_events.client_detected_at_ms, rfid_events.server_processed_at_ms,
+               rfid_events.alarm_relay_activated_at_ms, rfid_events.rssi_dbm
+        FROM rfid_events
+        LEFT JOIN assets ON assets.id = rfid_events.asset_id
+        LEFT JOIN categories ON categories.id = assets.category_id
+        LEFT JOIN members ON members.id = rfid_events.member_id
+        {where_sql}
+        ORDER BY rfid_events.detected_at DESC
+        LIMIT ?
+        """,
+        (*params, -1 if row_limit is None else row_limit),
+    )
+
+    return _timing_events(rows), None
+
+
+def _timing_events(rows):
+    for r in rows:
+        client_ms = r["client_detected_at_ms"]
+        ack_ms = (
+            r["server_processed_at_ms"] - client_ms
+            if client_ms is not None and r["server_processed_at_ms"] is not None
+            else None
+        )
+        alarm_ms = (
+            r["alarm_relay_activated_at_ms"] - client_ms
+            if client_ms is not None and r["alarm_relay_activated_at_ms"] is not None
+            else None
+        )
+        yield (
+            {
+                "id": r["id"],
+                "detected_at": r["detected_at"],
+                "rfid_tag_scanned": r["rfid_tag_scanned"],
+                "classification": r["classification"],
+                "alarm_activated": bool(r["alarm_activated"]),
+                "rssi_dbm": r["rssi_dbm"],
+                "ack_response_ms": ack_ms,
+                "alarm_activation_ms": alarm_ms,
+            }
+        )
+
+
 def get_rfid_response_timing(conn, args, row_limit=500):
     """Per-event millisecond timing (RFID acknowledgment response time;
     alarm activation response time) -
@@ -158,54 +213,10 @@ def get_rfid_response_timing(conn, args, row_limit=500):
 
     Returns: tuple (list of per-event dicts, newest-first, capped at
     row_limit unless row_limit is None; error)."""
-    where_sql, params, error = _since_until_where(conn, args)
+    rows, error = iter_rfid_response_timing(conn, args, row_limit)
     if error:
         return None, error
-    # SQLite's LIMIT takes -1 to mean "no limit" - row_limit=None (the
-    # export route's uncapped case) maps to that rather than omitting the
-    # clause, so this stays one query either way instead of two branches.
-    rows = conn.execute(
-        f"""
-        SELECT rfid_events.id, rfid_events.detected_at, rfid_events.rfid_tag_scanned,
-               rfid_events.classification, rfid_events.alarm_activated,
-               rfid_events.client_detected_at_ms, rfid_events.server_processed_at_ms,
-               rfid_events.alarm_relay_activated_at_ms, rfid_events.rssi_dbm
-        FROM rfid_events
-        LEFT JOIN assets ON assets.id = rfid_events.asset_id
-        LEFT JOIN categories ON categories.id = assets.category_id
-        LEFT JOIN members ON members.id = rfid_events.member_id
-        {where_sql}
-        ORDER BY rfid_events.detected_at DESC
-        LIMIT ?
-        """,
-        (*params, -1 if row_limit is None else row_limit),
-    ).fetchall()
-
-    events = []
-    for r in rows:
-        client_ms = r["client_detected_at_ms"]
-        ack_ms = (
-            r["server_processed_at_ms"] - client_ms
-            if client_ms is not None and r["server_processed_at_ms"] is not None
-            else None
-        )
-        alarm_ms = (
-            r["alarm_relay_activated_at_ms"] - client_ms
-            if client_ms is not None and r["alarm_relay_activated_at_ms"] is not None
-            else None
-        )
-        events.append(
-            {
-                "id": r["id"],
-                "detected_at": r["detected_at"],
-                "rfid_tag_scanned": r["rfid_tag_scanned"],
-                "classification": r["classification"],
-                "alarm_activated": bool(r["alarm_activated"]),
-                "rssi_dbm": r["rssi_dbm"],
-                "ack_response_ms": ack_ms,
-                "alarm_activation_ms": alarm_ms,
-            }
-        )
+    events = list(rows)
 
     def _stats(values):
         values = sorted(v for v in values if v is not None)
