@@ -155,19 +155,9 @@ def get_db_connection():
     cached_path = getattr(_pool, "path", None)
     if cached is not None and cached_path == DB_PATH:
         try:
-            cached.execute("SELECT 1")
-            # Belt-and-suspenders against a previous request on this same
-            # thread having a bug that INSERTs/UPDATEs/DELETEs without a
-            # matching commit()/rollback() before returning. Before pooling,
-            # closing the connection silently discarded any such leftover
-            # transaction every time; now that the connection outlives a
-            # single request, one forgotten commit could otherwise bleed an
-            # uncommitted write (and the lock it holds) into the NEXT,
-            # unrelated request on this thread. A no-op when there's
-            # nothing pending, so this is free on the (overwhelmingly
-            # common) case where every request already commits/rollbacks
-            # correctly - it only ever matters as a safety net.
-            cached.rollback()
+            # Only clean up at the request boundary. A nested service may
+            # still own uncommitted writes on this thread.
+            _ = cached.in_transaction
             return _PooledConnectionProxy(cached)
         except sqlite3.Error:
             # The real connection died underneath us (e.g. the process it
@@ -179,6 +169,17 @@ def get_db_connection():
     _pool.conn = fresh
     _pool.path = DB_PATH
     return _PooledConnectionProxy(fresh)
+
+
+def cleanup_request_transaction(_error=None):
+    conn = getattr(_pool, "conn", None)
+    if conn is not None:
+        try:
+            if conn.in_transaction:
+                conn.rollback()
+        except sqlite3.Error:
+            _pool.conn = None
+            logger.exception("Discarding failed database connection")
 
 
 def _ensure_migrations_table(conn):

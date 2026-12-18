@@ -54,3 +54,15 @@ class PiTests(unittest.TestCase):
              patch.object(listener.api_client, 'get_alarm_status', side_effect=old_poll):
             listener._sync_once()
             device.off.assert_not_called()
+
+    def test_indexed_lookup_and_dates(self):
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.executescript('CREATE TABLE assets(rfid_id TEXT,deleted_at TEXT); CREATE TABLE transactions(status TEXT,due_date TEXT);')
+        db.executescript((Path(__file__).resolve().parents[1]/'migrations/0063_pi_lookup_indexes.sql').read_text())
+        sql = 'SELECT rfid_id FROM assets WHERE UPPER(rfid_id)=UPPER(?) AND deleted_at IS NULL'
+        db.executemany('INSERT INTO assets VALUES (?,?)', [('aB',None),('Ab','2026-01-01')])
+        self.assertEqual(db.execute(sql, ('AB',)).fetchall(), [('aB',)])
+        self.assertIn('idx_assets_active_rfid_upper',str(db.execute('EXPLAIN QUERY PLAN '+sql,('ab',)).fetchall()))
+        for time in ['2024-02-28 23:59:59','2024-02-29 00:00:00','2024-02-29 23:59:59','2024-03-01 00:00:00']:
+            self.assertEqual(*db.execute("SELECT date(?)='2024-02-29', ? >= '2024-02-29' AND ? < date('2024-02-29','+1 day')",(time,)*3).fetchone())

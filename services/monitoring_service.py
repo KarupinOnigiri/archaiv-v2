@@ -114,7 +114,7 @@ def record_rfid_event(
         return None, _no_ctx({"error": "Missing required field: rfid_tag_scanned"}, 400)
 
     asset = conn.execute(
-        "SELECT * FROM assets WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL",
+        "SELECT id, asset_id, status FROM assets WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL",
         (rfid_tag_scanned,),
     ).fetchone()
 
@@ -364,7 +364,7 @@ def build_monitoring_filters(args):
         error = validate_date_string(since, "since")
         if error:
             return None, None, None, error
-        where_clauses.append("date(rfid_events.detected_at) >= ?")
+        where_clauses.append("rfid_events.detected_at >= ?")
         params.append(since)
 
     until = args.get("until")
@@ -372,7 +372,7 @@ def build_monitoring_filters(args):
         error = validate_date_string(until, "until")
         if error:
             return None, None, None, error
-        where_clauses.append("date(rfid_events.detected_at) <= ?")
+        where_clauses.append("rfid_events.detected_at < date(?, '+1 day')")
         params.append(until)
 
     # Searches every text column actually shown in the table row (TAG,

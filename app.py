@@ -21,7 +21,7 @@ from routes.members import members_bp
 from routes.staff import staff_bp
 from routes.auth import auth_bp
 from routes.transactions import transactions_bp
-from database import init_db, get_db_connection
+from database import init_db, get_db_connection, cleanup_request_transaction
 from services.seed_service import seed_initial_admin
 from services.checkout_service import cleanup_stale_checkout_sessions
 from services.auth_service import cleanup_expired_sessions, require_session
@@ -222,6 +222,7 @@ app.jinja_env.globals["INDEFINITE_LOCK_UNTIL"] = INDEFINITE_LOCK_UNTIL
 app.jinja_env.globals["PERMANENT_ASSIGNED_END"] = PERMANENT_ASSIGNED_END
 
 
+app.teardown_request(cleanup_request_transaction)
 limiter.init_app(app)
 
 app.register_blueprint(requests_bp, url_prefix="/api/v1")
