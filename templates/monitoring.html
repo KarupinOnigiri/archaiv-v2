@@ -16,6 +16,12 @@
     </div>
   </div>
 
+  <div id="alarm-banner"
+       hx-get="/api/v1/monitoring/alarm-banner"
+       hx-trigger="load, every 3s"
+       hx-swap="innerHTML">
+  </div>
+
   <!-- space-y-6 here specifically (not just relying on the outer wrapper's
        own space-y-6 above) - that one only spaces its own DIRECT children
        apart (header / this div / #monitoring-trends-view), and this div is
@@ -24,14 +30,6 @@
        those three sat flush against each other with no gap at all,
        unlike every other page's section stack. -->
   <div id="monitoring-log-view" class="space-y-6">
-
-  <!-- Alarm banner - the one auto-polling widget in the app; see the
-       partial's own comment for why. -->
-  <div id="alarm-banner"
-       hx-get="/api/v1/monitoring/alarm-banner"
-       hx-trigger="load, every 3s"
-       hx-swap="innerHTML">
-  </div>
 
   <!-- Stat cards - each one is itself a classification filter button, see
        monitoring/_stat_cards.html. -->
@@ -350,6 +348,17 @@
 </style>
 
 <script>
+// Keep focus and avoid repeating the live announcement when a poll is unchanged.
+document.getElementById('alarm-banner').addEventListener('htmx:beforeSwap', function (event) {
+  if (!event.detail.shouldSwap || event.detail.xhr.status !== 200) return;
+  const markup = event.detail.serverResponse;
+  if (this.lastAlarmMarkup === markup) {
+    event.detail.shouldSwap = false;
+  } else {
+    this.lastAlarmMarkup = markup;
+  }
+});
+
 function filterByClassification(value) {
   const select = document.getElementById('monitoring-classification-filter');
   select.value = value;
@@ -1116,19 +1125,13 @@ window.pageKeydownHandler = function (e) {
     return;
   }
 
-  // D - dismiss the active alarm via the password-gated software override
-  // (see _alarm_banner.html's own comment on why this exists and isn't a
-  // plain one-click dismiss). Only does anything when there's actually an
-  // active alarm AND the current staff member is admin/in_charge - the
-  // banner only carries this hx-get at all when can_override is true
-  // (routes/monitoring.py's view_alarm_banner()), so a plain querySelector
-  // miss for anyone else/no active alarm is the correct silent no-op.
+  // D opens the same password prompt as the role-gated dismiss button.
   if (!e.altKey && (e.key === 'd' || e.key === 'D')) {
     if (isTypingTarget(e.target) || isModalOpen()) return;
-    const dismissCard = document.querySelector('#alarm-banner [hx-get="/api/v1/monitoring/alarm-override-modal"]');
-    if (dismissCard) {
+    const dismissButton = document.getElementById('monitoring-dismiss-alarm');
+    if (dismissButton) {
       e.preventDefault();
-      dismissCard.click();
+      dismissButton.click();
     }
     return;
   }

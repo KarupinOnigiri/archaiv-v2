@@ -340,6 +340,86 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   container-type: inline-size;
 }
 
+.monitoring-alarm {
+  --alarm-ink: color-mix(in oklab, var(--color-error) 65%, var(--color-base-content));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+  border: 1px solid var(--color-error);
+  border-inline-start-width: .375rem;
+  border-radius: .75rem;
+  background: color-mix(in oklab, var(--color-error) 8%, var(--color-base-100));
+  padding: 1.125rem;
+}
+
+.monitoring-alarm-main {
+  display: flex;
+  flex: 1 1 22rem;
+  align-items: flex-start;
+  gap: .875rem;
+  min-width: 0;
+}
+
+.monitoring-alarm-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 2.75rem;
+  min-height: 2.75rem;
+  border-radius: .625rem;
+  color: var(--alarm-ink);
+  background: color-mix(in oklab, var(--color-error) 16%, var(--color-base-100));
+}
+
+.monitoring-alarm-event {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.monitoring-alarm-event h2 {
+  color: var(--alarm-ink);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+
+.monitoring-alarm-name {
+  margin-top: .25rem;
+  font-weight: 650;
+}
+
+.monitoring-alarm-meta,
+.monitoring-alarm-actions {
+  font-size: .875rem;
+}
+
+.monitoring-alarm-actions {
+  display: flex;
+  align-items: flex-start;
+  flex-direction: column;
+  gap: .5rem;
+}
+
+.monitoring-alarm-actions .btn {
+  color: var(--alarm-ink);
+  border-color: var(--color-error);
+  background: var(--color-base-100);
+}
+
+.monitoring-alarm-actions .btn:hover {
+  background: color-mix(in oklab, var(--color-error) 14%, var(--color-base-100));
+}
+
+.monitoring-alarm-clear {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding: .75rem 1rem;
+  border: 1px solid var(--color-panel-border);
+  border-radius: .75rem;
+  background: var(--color-base-100);
+}
+
 .record-table-select-column {
   width: 2.5rem;
 }

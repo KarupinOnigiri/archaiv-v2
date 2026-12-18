@@ -16,7 +16,7 @@ Monitoring" to write a negative test against; every staff account can.
 """
 
 from services import monitoring_service
-from tests.conftest import TEST_PASSWORD
+from tests.conftest import TEST_PASSWORD, login_as
 
 LISTENER_KEY = "test-listener-key"
 
@@ -26,6 +26,34 @@ def enable_monitoring(conn):
         "UPDATE app_settings SET value = '1' WHERE key = 'feature_monitoring_enabled'"
     )
     conn.commit()
+
+
+def test_alarm_banner_shows_detection_time_and_role_allowed_action(
+    as_admin, second_client, tool_keeper_id, conn
+):
+    enable_monitoring(conn)
+    client, _, _ = as_admin
+    url = "/api/v1/monitoring/alarm-banner"
+    assert "No active alarm" in client.get(url).get_data(as_text=True)
+    conn.execute(
+        """
+        INSERT INTO rfid_events (rfid_tag_scanned, classification, alarm_activated, detected_at)
+        VALUES ('DEMO-EXIT-TAG', 'unauthorized', 1, '2026-06-10 14:05:00')
+        """
+    )
+    conn.commit()
+
+    banner = client.get(url).get_data(as_text=True)
+    assert "Alarm active" in banner
+    assert "DEMO-EXIT-TAG" in banner
+    assert '<time datetime="2026-06-10T14:05:00">' in banner
+    assert "Dismiss with password" in banner
+
+    login_as(second_client, conn, tool_keeper_id)
+    banner = second_client.get(url).get_data(as_text=True)
+    assert "DEMO-EXIT-TAG" in banner
+    assert "Master Key Card" in banner
+    assert "Dismiss with password" not in banner
 
 
 def barcode_of(conn, table, entity_id):
