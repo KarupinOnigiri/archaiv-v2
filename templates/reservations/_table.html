@@ -29,13 +29,13 @@
       <td class="py-2 text-sm text-base-content/70">@{{ r.staff_username }}</td>
       <td class="py-2">
         {% if r.status == "scheduled" %}
-        <span class="px-2 py-0.5 rounded-full bg-info/10 text-info text-xs font-medium">Scheduled</span>
+        <span class="record-table-status record-table-status-info">Scheduled</span>
         {% elif r.status == "fulfilled" %}
-        <span class="px-2 py-0.5 rounded-full bg-success/10 text-success text-xs font-medium">Fulfilled</span>
+        <span class="record-table-status record-table-status-success">Fulfilled</span>
         {% elif r.status == "cancelled" %}
-        <span class="px-2 py-0.5 rounded-full bg-base-300 text-base-content/60 text-xs font-medium">Cancelled</span>
+        <span class="record-table-status">Cancelled</span>
         {% else %}
-        <span class="px-2 py-0.5 rounded-full bg-warning/10 text-warning text-xs font-medium">Expired</span>
+        <span class="record-table-status record-table-status-warning">Expired</span>
         {% endif %}
       </td>
       <td class="py-2 text-right">

@@ -108,18 +108,18 @@
         <div class="flex items-start justify-between gap-3 mb-4">
           <h4 class="text-base font-semibold leading-snug">{{ asset.name }}</h4>
           {% if asset.deleted_at %}
-          <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-base-300 text-base-content/60 shrink-0">Archived</span>
+          <span class="record-table-status shrink-0">Archived</span>
           {% elif asset.asset_type == 'consumable' %}
           {% set low_stock = asset.reorder_threshold is not none and asset.quantity <= asset.reorder_threshold %}
-          <span class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0 {% if low_stock %}bg-warning/15 text-warning{% else %}bg-success/15 text-success{% endif %}">
+          <span class="record-table-status shrink-0 {% if low_stock %}record-table-status-warning{% else %}record-table-status-success{% endif %}">
             Qty: {{ asset.quantity }}{% if low_stock %} &#9888;{% endif %}
           </span>
           {% else %}
-          <span class="px-2.5 py-1 rounded-full text-xs font-medium shrink-0
-            {% if asset.status == 'available' %}bg-success/15 text-success
-            {% elif asset.status == 'borrowed' %}bg-info/15 text-info
-            {% elif asset.status == 'maintenance' %}bg-error/15 text-error
-            {% else %}bg-warning/15 text-warning{% endif %}">
+          <span class="record-table-status shrink-0
+            {% if asset.status == 'available' %}record-table-status-success
+            {% elif asset.status == 'borrowed' %}record-table-status-info
+            {% elif asset.status == 'maintenance' %}record-table-status-error
+            {% else %}record-table-status-warning{% endif %}">
             {{ asset.status | capitalize }}
           </span>
           {% endif %}

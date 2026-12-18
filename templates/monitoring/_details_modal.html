@@ -10,11 +10,11 @@
         <p class="text-xs font-mono text-base-content/50">{{ event.rfid_tag_scanned }}</p>
       </div>
       {% if event.classification == "authorized" %}
-      <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-success/15 text-success shrink-0">Authorized</span>
+      <span class="record-table-status shrink-0 record-table-status-success">Authorized</span>
       {% elif event.classification == "unauthorized" %}
-      <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-error/15 text-error shrink-0">Unauthorized</span>
+      <span class="record-table-status shrink-0 record-table-status-error">Unauthorized</span>
       {% else %}
-      <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-warning/15 text-warning shrink-0">Unknown tag</span>
+      <span class="record-table-status shrink-0 record-table-status-warning">Unknown tag</span>
       {% endif %}
       <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
               onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>

@@ -1,8 +1,9 @@
 {% macro sort_header(label, col, width) %}
 {% set next_dir = "desc" if (sort_by == col and sort_dir == "asc") else "asc" %}
 {% set is_active = (sort_by == col) %}
-<th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300" style="width: {{ width }}">
-  <button type="button" class="inline-flex items-center gap-1 hover:text-base-content {% if is_active %}text-primary font-semibold{% else %}text-base-content/50{% endif %}"
+<th scope="col" class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300" style="width: {{ width }}"
+    {% if is_active %}aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}>
+  <button type="button" class="inline-flex items-center gap-1 hover:text-base-content {% if is_active %}text-primary font-semibold{% endif %}"
           hx-get="/api/v1/monitoring/table"
           hx-target="#monitoring-table-container"
           hx-swap="innerHTML"
@@ -44,44 +45,54 @@
     {% for event in events %}
     <tr class="border-t border-base-200 hover:bg-base-200/40 cursor-pointer {% if event.alarm_activated and not event.alarm_deactivated_at %}bg-error/5{% endif %}"
         hx-get="/api/v1/monitoring/{{ event.id }}/details-modal"
+        hx-trigger="click[!target.closest('button')]"
         hx-target="#modal-container"
         hx-swap="innerHTML">
       <td class="py-2 text-sm whitespace-nowrap truncate">{{ event.detected_at | format_date("%b %d, %Y") }}</td>
       <td class="py-2 text-sm whitespace-nowrap truncate text-base-content/70">{{ event.detected_at | format_date("%I:%M %p") }}</td>
-      <td class="py-2 text-sm font-mono truncate" title="{{ event.rfid_tag_scanned }}">{{ event.rfid_tag_scanned }}</td>
+      <td class="py-2 text-sm font-mono">
+        <button type="button" class="block w-full truncate text-left hover:underline"
+                aria-label="Details for tag {{ event.rfid_tag_scanned }}"
+                title="{{ event.rfid_tag_scanned }}"
+                hx-get="/api/v1/monitoring/{{ event.id }}/details-modal"
+                hx-target="#modal-container" hx-swap="innerHTML">{{ event.rfid_tag_scanned }}</button>
+      </td>
       <td class="py-2 text-sm truncate">
         {% if event.asset_name %}
         {{ event.asset_name }}
         {% else %}
-        <span class="text-warning">Unregistered tag</span>
+        <span class="table-secondary">Unregistered tag</span>
         {% endif %}
       </td>
       <td class="py-2 text-sm text-base-content/70 truncate">{{ event.category_name or "-" }}</td>
       <td class="py-2 text-sm text-base-content/70 font-mono truncate">{{ event.asset_barcode or "-" }}</td>
-      <td class="py-2 text-sm truncate">
+      <td class="py-2 text-sm">
         {% if event.classification == "authorized" %}
-        <span class="px-2 py-0.5 rounded-full bg-success/15 text-success text-xs font-medium">Authorized</span>
+        <span class="record-table-status record-table-status-success">Authorized</span>
         {% elif event.classification == "unauthorized" %}
-        <span class="px-2 py-0.5 rounded-full bg-error/15 text-error text-xs font-medium">Unauthorized</span>
+        <span class="record-table-status record-table-status-error">Unauthorized</span>
         {% else %}
-        <span class="px-2 py-0.5 rounded-full bg-warning/15 text-warning text-xs font-medium">Unknown tag</span>
+        <span class="record-table-status record-table-status-warning">Unknown tag</span>
         {% endif %}
       </td>
       <td class="py-2 text-sm truncate">
         {% if event.first_name %}
         <span class="text-base-content/70">{{ full_name(event.first_name, event.last_name, event.middle_name, event.suffix) }}</span>
-        <span class="block text-xs font-mono text-base-content/40">{{ event.member_barcode }}</span>
+        <span class="block text-xs font-mono table-secondary">{{ event.member_barcode }}</span>
         {% else %}
         <span class="text-base-content/30">-</span>
         {% endif %}
       </td>
-      <td class="py-2 text-sm text-base-content/70 truncate">
+      <td class="py-2 text-sm">
         {% if not event.alarm_activated %}
         <span class="text-base-content/40">&ndash;</span>
         {% elif event.alarm_deactivated_at %}
-        Cleared {{ event.alarm_deactivated_at | format_date }}{% if event.deactivated_by_username %} by @{{ event.deactivated_by_username }}{% endif %}
+        <span class="record-table-status record-table-status-success">Cleared</span>
+        <span class="block text-xs table-secondary mt-0.5">
+          {{ event.alarm_deactivated_at | format_date }}{% if event.deactivated_by_username %} by @{{ event.deactivated_by_username }}{% endif %}
+        </span>
         {% else %}
-        <span class="text-error font-medium">Active</span>
+        <span class="record-table-status record-table-status-error">Active</span>
         {% endif %}
       </td>
     </tr>

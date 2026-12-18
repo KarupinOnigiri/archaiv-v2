@@ -598,7 +598,7 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   padding: .2rem .5rem;
   border-radius: .5rem;
   background: color-mix(in oklab, var(--record-status-color) 13%, var(--color-base-100));
-  color: color-mix(in oklab, var(--record-status-color) 58%, var(--color-base-content));
+  color: color-mix(in oklab, var(--record-status-color) 44%, var(--color-base-content));
   font-size: .75rem;
   font-weight: 600;
   line-height: 1.3;
@@ -621,9 +621,14 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   min-height: 2rem;
 }
 
-.record-table button:focus-visible,
-.record-table input:focus-visible {
-  outline: 2px solid var(--color-primary);
+.table thead th,
+.table-secondary {
+  color: color-mix(in oklab, var(--color-base-content) 78%, var(--color-base-100));
+}
+
+:is(#main-content, #content-header, #sidebar-nav, #modal-container)
+  :is(button, a[href], input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-primary) 60%, var(--color-base-content));
   outline-offset: 2px;
 }
 
