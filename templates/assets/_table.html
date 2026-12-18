@@ -1,4 +1,4 @@
-{% from "_icons.html" import icon_eye, icon_edit, icon_trash, icon_restore %}
+{% from "_icons.html" import icon_edit, icon_trash, icon_restore %}
 
 {% set can_bulk_act = (not show_archived and g.staff.role in ["admin", "in_charge"]) or (show_archived and g.staff.role == "admin") %}
 {# Mirrors the @roles_required on edit/delete in routes/assets.py so we don't show menu items that'd 403. #}
@@ -6,11 +6,11 @@
 {# Restore is admin-ONLY (unlike Edit/Delete above), routes/assets.py. #}
 {% set can_restore = g.staff.role == "admin" %}
 
-{% macro sort_header(label, col) %}
+{% macro sort_button(label, col) %}
 {% set next_dir = "desc" if (sort_by == col and sort_dir == "asc") else "asc" %}
 {% set is_active = (sort_by == col) %}
-<th class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">
   <button type="button" class="inline-flex items-center gap-1 hover:text-base-content {% if is_active %}text-primary font-semibold{% endif %}"
+          aria-label="Sort by {{ label | lower }}"
           hx-get="/api/v1/assets"
           hx-target="#asset-table-container"
           hx-swap="innerHTML"
@@ -28,69 +28,70 @@
       <svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 text-base-content/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 9l4-4 4 4"/><path d="M16 15l-4 4-4-4"/></svg>
     {% endif %}
   </button>
+{% endmacro %}
+
+{% macro sort_header(label, col) %}
+<th role="columnheader" scope="col" class="record-table-heading"
+    {% if sort_by == col %}aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}>
+  {{ sort_button(label, col) }}
 </th>
 {% endmacro %}
 
-<table class="table w-full table-fixed" data-total-count="{{ total_count }}" data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
+<div class="record-table-layout">
+<table role="table" class="table w-full table-fixed record-table" aria-label="Assets" data-total-count="{{ total_count }}" data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
   <colgroup>
-    <!-- Checkbox column always renders (even empty) so toggling "Show archived" doesn't shift columns. -->
-    <col style="width: 2.5rem">
+    <col class="record-table-select-column">
+    <col>
+    <col style="width: 21%">
+    <col style="width: 12%">
     <col style="width: 3.5rem">
     <col style="width: 11%">
-    <col style="width: 21%">
-    <col style="width: 11%">
-    <col style="width: 5rem">
-    <!-- Wider than the other % columns - Status can carry a maintenance
-         due/overdue pill and a "Booked" reservation pill alongside the
-         base status pill, and needs room not to wrap awkwardly. -->
-    <col style="width: 20%">
-    <col style="width: 10%">
-    <col style="width: 11%">
-    <col style="width: 5rem">
+    <col style="width: 12%">
+    <col class="record-table-actions-column">
   </colgroup>
-  <thead>
-    <tr class="text-left text-xs text-base-content/50 tracking-wide">
-      <th class="py-2 w-8 sticky top-0 z-10 bg-base-100 border-b border-base-300">
+  <thead role="rowgroup">
+    <tr role="row">
+      <th role="columnheader" scope="col" class="record-table-heading record-table-select-heading {% if not can_bulk_act %}record-table-empty-heading{% endif %}">
         {% if can_bulk_act %}
         <input type="checkbox" id="select-all-checkbox" class="checkbox checkbox-sm"
                aria-label="Select all rows on this page" data-tooltip="Select all rows on this page">
         {% endif %}
       </th>
-      <th class="py-2 w-12 sticky top-0 z-10 bg-base-100 border-b border-base-300"></th>
-      {{ sort_header("ASSET ID", "asset_id") }}
-      {{ sort_header("NAME", "name") }}
-      {{ sort_header("CATEGORY", "category") }}
-      <!-- NULL for every serialized asset (only consumables carry a real
-           quantity) - sorting still clusters those together at one end
-           and orders consumables by stock within the other, which is
-           genuinely useful for finding the lowest-stock consumable fast,
-           so this got a real sort instead of a decorative-only chevron. -->
-      {{ sort_header("QTY", "quantity") }}
+      <th role="columnheader" scope="col" class="record-table-heading"
+          {% if sort_by in ("name", "asset_id") %}aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}>
+        <div class="record-table-asset-sorts">
+          {{ sort_button("ASSET NAME", "name") }}
+          {{ sort_button("ASSET ID", "asset_id") }}
+        </div>
+      </th>
       {% if show_archived %}
       {{ sort_header("DELETED", "deleted_at") }}
       {% else %}
       {{ sort_header("STATUS", "status") }}
       {% endif %}
+      {{ sort_header("CATEGORY", "category") }}
+      {{ sort_header("QTY", "quantity") }}
       {{ sort_header("CONDITION", "condition") }}
       {{ sort_header("BARCODE", "barcode_id") }}
-      <th class="py-2 font-semibold text-right sticky top-0 z-10 bg-base-100 border-b border-base-300">ACTIONS</th>
+      <th role="columnheader" scope="col" class="record-table-heading record-table-actions-heading">ACTIONS</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody role="rowgroup">
     {% for asset in assets %}
-    <tr class="border-b border-base-200 hover:bg-base-200/40 cursor-pointer"
+    <tr role="row" class="record-table-row cursor-pointer"
         hx-get="/api/v1/assets/{{ asset.id }}/details-modal"
         hx-target="#modal-container"
         hx-swap="innerHTML"
         hx-trigger="click[!target.closest('input,.dropdown,button,a')]">
-      <td class="py-2">
+      <td role="cell" class="record-table-select {% if not can_bulk_act %}record-table-select-empty{% endif %}">
         {% if can_bulk_act %}
         <input type="checkbox" class="asset-row-checkbox checkbox checkbox-sm"
                value="{{ asset.id }}" data-name="{{ asset.name }}" data-asset-code="{{ asset.asset_id }}"
                aria-label="Select {{ asset.name }}">
         {% endif %}
       </td>
-      <td class="py-2">
+      <td role="cell" class="record-table-identity-cell">
+        <div class="record-table-identity">
         <!-- rounded-lg (squircle) for both states (filled photo AND the
              empty upload-prompt icon) - was briefly rounded-full to match
              Members/Staff's circular avatar convention, but an asset
@@ -101,7 +102,7 @@
              version). -->
         {% if asset.image_path %}
         <div class="w-6 h-6 rounded-lg border border-base-300 overflow-hidden shrink-0 relative">
-          <img loading="lazy" decoding="async" src="{{ url_for('static', filename=asset.image_path|table_image) }}" alt="{{ asset.name }}"
+          <img loading="lazy" decoding="async" src="{{ url_for('static', filename=asset.image_path|table_image) }}" alt=""
                class="w-full h-full object-cover block"
                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
           <div class="w-6 h-6 rounded-lg bg-base-200 items-center justify-center border border-base-300 absolute inset-0" style="display:none;">
@@ -113,34 +114,21 @@
           <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-base-content/30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
         </div>
         {% endif %}
-      </td>
-      <td class="py-2 text-sm text-base-content/60 truncate">{{ asset.asset_id }}</td>
-      <td class="py-2 font-medium truncate">{{ asset.name }}</td>
-      <td class="py-2 text-sm truncate">{{ asset.category or "-" }}</td>
-      <td class="py-2 text-sm">
-        {% if asset.asset_type == 'consumable' %}
-        {% set qty = asset.quantity if asset.quantity is not none else 0 %}
-        <span class="font-semibold {% if qty == 0 %}text-error{% elif qty < 5 %}text-warning{% else %}text-success{% endif %}"
-              {% if qty == 0 %}data-tooltip="Out of stock"{% elif qty < 5 %}data-tooltip="Low stock"{% endif %}>
-          {{ qty }}
-        </span>
-        {% else %}
-        <!-- Serialized (non-consumable) assets aren't tracked by quantity at
-             all - there's just the one physical unit this row represents -
-             so show a flat "1" here rather than the old dash, instead of
-             implying "no quantity data" for something that obviously has one. -->
-        <span class="font-semibold text-success" data-tooltip="One unit (not stock-tracked)">1</span>
-        {% endif %}
+          <div>
+            <div class="record-table-name">{{ asset.name }}</div>
+            <div class="record-table-meta">{{ asset.asset_id }}</div>
+          </div>
+        </div>
       </td>
       {% if show_archived %}
-      <td class="py-2 text-sm text-base-content/50">
+      <td role="cell" data-label="Deleted">
         <div>{{ asset.deleted_at }}</div>
         {% if asset.deleted_by_username %}
-        <div class="text-xs text-base-content/40 mt-0.5 truncate">by {{ asset.deleted_by_username }}</div>
+        <div class="record-table-meta">by {{ asset.deleted_by_username }}</div>
         {% endif %}
       </td>
       {% else %}
-      <td class="py-2">
+      <td role="cell" data-label="Status">
         {% if asset.asset_type == 'consumable' %}
         {% set qty = asset.quantity if asset.quantity is not none else 0 %}
         <!-- "Low" also fires below the configured reorder_threshold (not
@@ -149,9 +137,9 @@
              already shows the actual number, so this pill's job is just the
              stock-level word, not a repeat of the count. -->
         {% set low_stock = qty > 0 and (qty < 5 or (asset.reorder_threshold is not none and qty <= asset.reorder_threshold)) %}
-        <span class="px-2.5 py-1 rounded-full text-xs font-medium {% if qty == 0 %}bg-error/15 text-error{% elif low_stock %}bg-warning/15 text-warning{% else %}bg-success/15 text-success{% endif %}"
+        <span class="record-table-status {% if qty == 0 %}record-table-status-error{% elif low_stock %}record-table-status-warning{% else %}record-table-status-success{% endif %}"
               {% if low_stock %}data-tooltip="At or below reorder threshold ({{ asset.reorder_threshold }})"{% endif %}>
-          {% if qty == 0 %}Out of Stock{% elif low_stock %}Low{% else %}In Stock{% endif %}
+          {% if qty == 0 %}Out of Stock{% elif low_stock %}Low Stock{% else %}In Stock{% endif %}
         </span>
         {% else %}
         <!-- Status + the short maintenance-due pill share a row (they wrap
@@ -159,44 +147,51 @@
              mid-word when squeezed beside them, so it always gets its own
              row below instead - see the reported layout issue this fixes. -->
         <div class="flex flex-wrap items-center gap-1">
-          <span class="px-2.5 py-1 rounded-full text-xs font-medium
-            {% if asset.status == 'available' %}bg-success/15 text-success
-            {% elif asset.status == 'borrowed' %}bg-info/15 text-info
-            {% elif asset.status == 'maintenance' %}bg-error/15 text-error
-            {% else %}bg-warning/15 text-warning{% endif %}">
+          <span class="record-table-status
+            {% if asset.status == 'available' %}record-table-status-success
+            {% elif asset.status == 'borrowed' %}record-table-status-info
+            {% elif asset.status == 'maintenance' %}record-table-status-error
+            {% else %}record-table-status-warning{% endif %}">
             {{ asset.status | capitalize }}
           </span>
           {% if asset.status != 'maintenance' and asset.next_maintenance_due and asset.next_maintenance_due <= maintenance_due_soon_cutoff %}
           {% set overdue = asset.next_maintenance_due <= today %}
-          <span class="px-2 py-1 rounded-full text-[11px] font-medium whitespace-nowrap {% if overdue %}bg-error/15 text-error{% else %}bg-warning/15 text-warning{% endif %}"
+          <span class="record-table-status {% if overdue %}record-table-status-error{% else %}record-table-status-warning{% endif %}"
                 data-tooltip="{{ 'Maintenance overdue' if overdue else 'Maintenance due soon' }} ({{ asset.next_maintenance_due }})">
-            &#128295; {{ asset.next_maintenance_due }}
+            {{ 'Overdue' if overdue else 'Due' }} {{ asset.next_maintenance_due }}
           </span>
           {% endif %}
         </div>
         {% if feature_flags.reservations and asset.next_reservation_start %}
         <div class="mt-1">
-          <span class="px-2 py-1 rounded-full text-[11px] font-medium whitespace-nowrap bg-info/15 text-info"
+          <span class="record-table-status record-table-status-info"
                 data-tooltip="Reserved starting {{ asset.next_reservation_start }}">
-            &#128197; Booked {{ asset.next_reservation_start }}
+            Booked {{ asset.next_reservation_start }}
           </span>
         </div>
         {% endif %}
         {% endif %}
       </td>
       {% endif %}
-      <td class="py-2 text-sm">{{ asset.condition | humanize }}</td>
-      <td class="py-2 text-sm text-base-content/50 truncate">{{ asset.barcode_id }}</td>
-      <td class="py-2 text-right">
+      <td role="cell" data-label="Category">{{ asset.category or "—" }}</td>
+      <td role="cell" data-label="Quantity" class="record-table-number">
+        {{ (asset.quantity if asset.quantity is not none else 0) if asset.asset_type == 'consumable' else 1 }}
+      </td>
+      <td role="cell" data-label="Condition">{{ asset.condition | humanize }}</td>
+      <td role="cell" data-label="Barcode" class="record-table-code">{{ asset.barcode_id or "—" }}</td>
+      <td role="cell" class="record-table-actions-cell">
+        <div class="record-table-actions">
+        <button type="button" class="btn btn-ghost btn-sm record-table-action"
+                aria-label="Details for {{ asset.name }}"
+                hx-get="/api/v1/assets/{{ asset.id }}/details-modal" hx-target="#modal-container" hx-swap="innerHTML">
+          Details
+        </button>
+        {% if can_manage %}
         <div class="dropdown dropdown-end">
-          <label tabindex="0" class="btn btn-ghost btn-xs btn-circle" role="button" data-tooltip="More actions" aria-label="Row actions for {{ asset.name }}">
+          <button type="button" class="btn btn-ghost btn-sm btn-circle record-table-more" data-tooltip="More actions" aria-label="More actions for {{ asset.name }}">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></svg>
-          </label>
+          </button>
           <ul tabindex="0" class="dropdown-content menu menu-sm bg-base-100 rounded-box shadow border border-base-300 mt-2 w-40 p-2 z-50">
-            <li>
-              <a class="flex items-center gap-2" hx-get="/api/v1/assets/{{ asset.id }}/details-modal" hx-target="#modal-container" hx-swap="innerHTML">{{ icon_eye() }} Details</a>
-            </li>
-            {% if can_manage %}
             <li>
               <a class="flex items-center gap-2" hx-get="/api/v1/assets/{{ asset.id }}/edit-form" hx-target="#modal-container" hx-swap="innerHTML">{{ icon_edit() }} Edit</a>
             </li>
@@ -250,20 +245,22 @@
               <a class="flex items-center gap-2 text-error" hx-get="/api/v1/assets/{{ asset.id }}/delete-confirm" hx-target="#modal-container" hx-swap="innerHTML">{{ icon_trash() }} Delete</a>
             </li>
             {% endif %}
-            {% endif %}
           </ul>
+        </div>
+        {% endif %}
         </div>
       </td>
     </tr>
     {% else %}
-    <tr>
-      <td colspan="10" class="text-center py-10 text-base-content/50">
+    <tr role="row">
+      <td role="cell" colspan="8" class="text-center py-10 text-base-content/50">
         {% if show_archived %}No archived assets found.{% else %}No assets found.{% endif %}
       </td>
     </tr>
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 <!-- Pagination footer -->
 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-base-300">
