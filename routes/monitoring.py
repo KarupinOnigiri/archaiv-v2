@@ -77,7 +77,16 @@ def view_monitoring_table():
     context, error = get_monitoring_table_context(request.args)
     if error:
         return error
-    return render_template("monitoring/_table.html", **context)
+    response = make_response(render_template("monitoring/_table.html", **context))
+    if request.headers.get("X-Monitoring-Poll") == "1":
+        import json
+        conn = get_db_connection()
+        try:
+            counts = monitoring_service.get_monitoring_stat_cards(conn)
+            response.headers["HX-Trigger"] = json.dumps({"monitoringCounts": counts})
+        finally:
+            conn.close()
+    return response
 
 
 @monitoring_bp.route("/monitoring/<int:id>/details-modal")
@@ -269,6 +278,21 @@ def view_monitoring_trends():
     sa live table (build_monitoring_filters)."""
     conn = get_db_connection()
     try:
+        paged = "timing_page" in request.args
+        if paged:
+            page = request.args.get("timing_page", type=int)
+            size = request.args.get("timing_size", 25, type=int)
+            if not page or not 1 <= page <= 2**31 or size not in (10, 25, 50, 100):
+                return jsonify(error="Invalid timing page"), 400
+            conn.execute("BEGIN")
+            if request.args.get("page_only") == "1":
+                events, error = monitoring_stats_service.iter_rfid_response_timing(
+                    conn, request.args, size, (page - 1) * size
+                )
+                if error:
+                    return error
+                return jsonify(events=list(events))
+
         daily_volume, error = monitoring_stats_service.get_daily_event_volume(
             conn, request.args
         )
@@ -289,12 +313,21 @@ def view_monitoring_trends():
         )
         if error:
             return error
-        # row_limit=None: the Trends table paginates in the browser, so it needs every event in range
+        # Legacy callers receive the full list. Browser KPIs cover every matching row.
         rfid_response_timing, error = monitoring_stats_service.get_rfid_response_timing(
-            conn, request.args, row_limit=None
+            conn, request.args, row_limit=None, chart_only=paged
         )
         if error:
             return error
+        if paged:
+            if (page - 1) * size >= rfid_response_timing["total"]:
+                page = 1
+            events, error = monitoring_stats_service.iter_rfid_response_timing(
+                conn, request.args, size, (page - 1) * size
+            )
+            if error:
+                return error
+            rfid_response_timing.update(page=page, rows=list(events))
     finally:
         conn.close()
 
@@ -402,6 +435,7 @@ def record_rfid_event():
             client_detected_at_ms=data.get("client_detected_at_ms"),
             server_processed_at_ms=server_processed_at_ms,
             rssi_dbm=data.get("rssi_dbm"),
+            delivery_id=request.headers.get("X-RFID-Delivery-ID"),
         )
     finally:
         conn.close()

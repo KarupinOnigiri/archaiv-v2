@@ -135,7 +135,7 @@ def get_alarm_response_times(conn, args):
     return {"events": [dict(r) for r in rows], **stats}, None
 
 
-def iter_rfid_response_timing(conn, args, row_limit=None):
+def iter_rfid_response_timing(conn, args, row_limit=None, offset=0):
     """Read rows on the calling thread, without materializing the full result."""
     where_sql, params, error = _since_until_where(conn, args)
     if error:
@@ -154,10 +154,10 @@ def iter_rfid_response_timing(conn, args, row_limit=None):
         LEFT JOIN categories ON categories.id = assets.category_id
         LEFT JOIN members ON members.id = rfid_events.member_id
         {where_sql}
-        ORDER BY rfid_events.detected_at DESC
-        LIMIT ?
+        ORDER BY rfid_events.detected_at DESC, rfid_events.id DESC
+        LIMIT ? OFFSET ?
         """,
-        (*params, -1 if row_limit is None else row_limit),
+        (*params, -1 if row_limit is None else row_limit, offset),
     )
 
     return _timing_events(rows), None
@@ -190,7 +190,7 @@ def _timing_events(rows):
         )
 
 
-def get_rfid_response_timing(conn, args, row_limit=500):
+def get_rfid_response_timing(conn, args, row_limit=500, *, chart_only=False):
     """Per-event millisecond timing (RFID acknowledgment response time;
     alarm activation response time) -
     distinct from get_alarm_response_times() above, which measures
@@ -216,7 +216,18 @@ def get_rfid_response_timing(conn, args, row_limit=500):
     rows, error = iter_rfid_response_timing(conn, args, row_limit)
     if error:
         return None, error
-    events = list(rows)
+    events = []
+    acknowledgments = []
+    activations = []
+    total = 0
+    for event in rows:
+        total += 1
+        if not chart_only or len(events) < 200:
+            events.append(event)
+        if event["ack_response_ms"] is not None:
+            acknowledgments.append(event["ack_response_ms"])
+        if event["alarm_activation_ms"] is not None:
+            activations.append(event["alarm_activation_ms"])
 
     def _stats(values):
         values = sorted(v for v in values if v is not None)
@@ -241,8 +252,9 @@ def get_rfid_response_timing(conn, args, row_limit=500):
 
     return {
         "events": events,
-        "ack_response": _stats(e["ack_response_ms"] for e in events),
-        "alarm_activation": _stats(e["alarm_activation_ms"] for e in events),
+        **({"total": total} if chart_only else {}),
+        "ack_response": _stats(acknowledgments),
+        "alarm_activation": _stats(activations),
     }, None
 
 

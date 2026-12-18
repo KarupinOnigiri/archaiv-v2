@@ -101,7 +101,7 @@
              version). -->
         {% if asset.image_path %}
         <div class="w-6 h-6 rounded-lg border border-base-300 overflow-hidden shrink-0 relative">
-          <img loading="lazy" decoding="async" src="{{ url_for('static', filename=asset.image_path) }}" alt="{{ asset.name }}"
+          <img loading="lazy" decoding="async" src="{{ url_for('static', filename=asset.image_path|table_image) }}" alt="{{ asset.name }}"
                class="w-full h-full object-cover block"
                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
           <div class="w-6 h-6 rounded-lg bg-base-200 items-center justify-center border border-base-300 absolute inset-0" style="display:none;">

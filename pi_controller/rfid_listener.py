@@ -39,6 +39,7 @@ import logging
 import math
 import sys
 import threading
+from queue import Queue
 import time
 
 from . import api_client, config, dual_reader, gpio_relay, master_key_reader
@@ -78,10 +79,47 @@ def _finish_rssi_window(tag_id, state):
         if _active_detections.get(tag_id) is not state:
             return
         del _active_detections[tag_id]
-    _report_peak_if_available(state)
+    if _telemetry is None:
+        _report_peak_if_available(state)
+    else:
+        _telemetry.put((_report_peak_if_available, (state,)))
 
 
-def _handle_tag_detected(tag_id, rssi_dbm=None):
+def _run_jobs(jobs):
+    while True:
+        function, args = jobs.get()
+        try:
+            function(*args)
+        except Exception:
+            logger.exception("Controller job failed")
+        finally:
+            jobs.task_done()
+
+
+def _worker_queue(name, capacity):
+    jobs = Queue(maxsize=capacity)
+    threading.Thread(target=_run_jobs, args=(jobs,), name=name, daemon=True).start()
+    return jobs
+
+
+_telemetry = None
+_deadlines = None
+
+
+def _expire_tag(tag_id, state):
+    # One FIFO worker serves the fixed-duration windows in detection order.
+    time.sleep(max(0, state["deadline"] - time.monotonic()))
+    _finish_rssi_window(tag_id, state)
+
+
+def _report_async(function, args):
+    if _telemetry is None:
+        threading.Thread(target=function, args=args, daemon=True).start()
+    else:
+        _telemetry.put((function, args))
+
+
+def _handle_tag_detected(tag_id, rssi_dbm=None, *, jobs=None):
     # Captured before the dedup check/lock below - the "RFID acknowledgment
     # response time" measurement pairs this with the app's own
     # server_processed_at_ms (routes/monitoring.py, captured at that
@@ -119,13 +157,26 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
         _active_detections[tag_id] = state
 
     if expired_state is not None:
-        threading.Thread(
-            target=_report_peak_if_available,
-            args=(expired_state,),
-            name="rfid-peak-report",
-            daemon=True,
-        ).start()
+        _report_async(_report_peak_if_available, (expired_state,))
 
+    args = (tag_id, client_detected_at_ms, sample, state)
+    if jobs is None:
+        _deliver(*args)
+    else:
+        jobs.put((_deliver, args))
+
+
+def _deliver(tag_id, client_detected_at_ms, sample, state):
+    try:
+        _send_detection(tag_id, client_detected_at_ms, sample, state)
+    except Exception:
+        with _active_detections_lock:
+            if _active_detections.get(tag_id) is state:
+                del _active_detections[tag_id]
+        raise
+
+
+def _send_detection(tag_id, client_detected_at_ms, sample, state):
     logger.info(f"Tag detected: {tag_id}")
     result = api_client.record_detection(
         tag_id, client_detected_at_ms=client_detected_at_ms, rssi_dbm=sample
@@ -143,27 +194,10 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
             f"Tag '{tag_id}' classified {classification} - activating alarm."
         )
         timing_ms = _set_relay(True)
-        # Reported as a separate follow-up call, not part of the detection
-        # response above - the relay can only be activated AFTER the app
-        # already told us to, so this timestamp doesn't exist until now.
-        # Best-effort: a failed report here doesn't undo the alarm or need
-        # a retry, it just means this one trial's activation-response-time
-        # data point is missing (see api_client's docstring). Fired on its
-        # own daemon thread rather than awaited inline - this function runs
-        # on the same thread dual_reader.read_tags() calls back into for
-        # every tag, so blocking here on a network round-trip (up to
-        # api_client's own 5s timeout on a slow/flaky connection) would
-        # delay this thread getting back to reading the antenna, directly
-        # risking a missed/late read of the NEXT physical tag - exactly the
-        # detection-success-rate/response-time data this whole system
-        # exists to measure accurately.
+        # Only a successful GPIO command supplies a timestamp. Report it
+        # asynchronously so telemetry latency stays off the detection path.
         if event_id is not None and timing_ms is not None:
-            threading.Thread(
-                target=api_client.report_alarm_relay_timing,
-                args=(event_id, timing_ms),
-                name="alarm-relay-timing-report",
-                daemon=True,
-            ).start()
+            _report_async(api_client.report_alarm_relay_timing, (event_id, timing_ms))
     else:
         logger.info(f"Tag '{tag_id}' classified {classification} - no alarm action.")
 
@@ -177,12 +211,17 @@ def _handle_tag_detected(tag_id, rssi_dbm=None):
         if _active_detections.get(tag_id) is state:
             state["event_id"] = event_id
             delay = max(0, state["deadline"] - time.monotonic())
-            timer = threading.Timer(delay, _finish_rssi_window, args=(tag_id, state))
-            timer.daemon = True
-            state["timer"] = timer
+            if _deadlines is None:
+                timer = threading.Timer(delay, _finish_rssi_window, args=(tag_id, state))
+                timer.daemon = True
+                state["timer"] = timer
+            else:
+                timer = None
         else:
             timer = None
-    if timer is not None:
+    if _deadlines is not None:
+        _deadlines.put((_expire_tag, (tag_id, state)))
+    elif timer is not None:
         timer.start()
 
 
@@ -242,9 +281,18 @@ def main():
         f"Starting tool-room controller (app: {config.APP_BASE_URL}, dry_run={config.DRY_RUN})"
     )
 
+    global _telemetry
+    global _deadlines
+    _deadlines = _worker_queue("rfid-windows", 64)
+    _telemetry = _worker_queue("rfid-telemetry", 64)
+    detections = _worker_queue("rfid-detections", 64)
+
+    def enqueue(tag_id, rssi_dbm=None):
+        _handle_tag_detected(tag_id, rssi_dbm, jobs=detections)
+
     tag_thread = threading.Thread(
         target=dual_reader.read_tags,
-        args=(_handle_tag_detected,),
+        args=(enqueue,),
         name="uhf-reader",
         daemon=True,
     )

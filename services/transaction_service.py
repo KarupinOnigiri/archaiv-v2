@@ -1436,8 +1436,19 @@ def batch_return(conn, items, return_remarks, staff_id):
     returned_ids = []
     skipped_ids = []
 
+    # Preload bounded groups. The conditional UPDATE still claims each loan.
+    transactions = {}
+    for start in range(0, len(items), 400):
+        ids = [item[0] for item in items[start:start + 400]]
+        placeholders = ",".join("?" for _ in ids)
+        rows = conn.execute(
+            f"SELECT * FROM transactions WHERE id IN ({placeholders}) AND status = 'borrowed'",
+            ids,
+        )
+        transactions.update((row["id"], row) for row in rows)
+
     for txn_id, condition_in in items:
-        transaction = conn.execute("SELECT * FROM transactions WHERE id = ?", (txn_id,)).fetchone()
+        transaction = transactions.get(txn_id)
         if transaction is None or transaction["status"] != "borrowed":
             skipped_ids.append(txn_id)
             continue

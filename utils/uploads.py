@@ -101,6 +101,23 @@ def validate_image_upload(file_storage):
     return None
 
 
+def _save_thumbnail(path):
+    """Produce a small table variant only for successfully decoded still images."""
+    try:
+        with Image.open(path) as original:
+            if getattr(original, "is_animated", False):
+                return
+            original.thumbnail((128, 128), Image.LANCZOS)
+            original.convert("RGBA").save(path + ".thumb.png", format="PNG")
+    except (OSError, ValueError, Image.DecompressionBombError):
+        logger.warning("Unable to make thumbnail for %s", path)
+
+
+def table_image(path):
+    variant = path + ".thumb.png"
+    return variant if os.path.isfile(os.path.join(STATIC_DIR, variant)) else path
+
+
 def save_asset_image(file_storage, asset_code):
     """I-validate ug i-save ang hulagway sa asset - ang asset_code gigamit
     isip prefix sa filename.
@@ -119,6 +136,7 @@ def save_asset_image(file_storage, asset_code):
     absolute_path = os.path.join(ASSET_IMAGE_DIR, filename)
 
     _save_resized_image(file_storage, absolute_path, ext, ASSET_IMAGE_MAX_DIMENSION)
+    _save_thumbnail(absolute_path)
     return relative_path, None
 
 
@@ -142,6 +160,7 @@ def save_staff_photo(file_storage, staff_username):
     absolute_path = os.path.join(STAFF_PHOTO_DIR, filename)
 
     _save_resized_image(file_storage, absolute_path, ext, STAFF_PHOTO_MAX_DIMENSION)
+    _save_thumbnail(absolute_path)
     return relative_path, None
 
 
@@ -183,9 +202,13 @@ def _delete_static_file(relative_path, kind):
 
 def delete_asset_image(relative_path):
     """Tangtangon ang usa ka na-save nga hulagway sa asset gikan sa disk."""
+    if relative_path:
+        _delete_static_file(relative_path + ".thumb.png", "thumbnail")
     _delete_static_file(relative_path, "asset image")
 
 
 def delete_staff_photo(relative_path):
     """Tangtangon ang usa ka na-save nga profile photo sa staff gikan sa disk."""
+    if relative_path:
+        _delete_static_file(relative_path + ".thumb.png", "thumbnail")
     _delete_static_file(relative_path, "staff photo")

@@ -22,4 +22,15 @@ vm.runInNewContext(fs.readFileSync('static/js/offline_queue.js','utf8'),sandbox)
   await pending;
   assert.deepEqual(JSON.parse(data),[{id:'second'}]);
   assert.deepEqual(messages,['error']);
+  for (const status of [408, 429]) {
+    const retry = queue.drainNow();
+    finish({ok:false,status});
+    await retry;
+    assert.equal(JSON.parse(data)[0].id, 'second');
+  }
+  const recovered = queue.drainNow();
+  finish({ok:true,status:200});
+  await recovered;
+  assert.deepEqual(JSON.parse(data), []);
+
 })().catch(e=>{console.error(e);process.exitCode=1});

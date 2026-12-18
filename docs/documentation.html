@@ -68,7 +68,7 @@
     <tr><th>Variable</th><th>Default</th><th>Notes</th></tr>
     <tr><td><code>APP_BASE_URL</code></td><td><code>http://127.0.0.1:5000</code></td><td>Where the main app is reachable from.</td></tr>
     <tr><td><code>RFID_LISTENER_KEY</code></td><td><em>required</em></td><td>Must match the main app's value exactly.</td></tr>
-    <tr><td><code>ALARM_RELAY_GPIO_PIN</code></td><td><code>17</code></td><td>Set to the BCM pin actually wired to the relay (18 in the reference build).</td></tr>
+    <tr><td><code>ALARM_RELAY_GPIO_PIN</code></td><td><code>17</code></td><td>Set to the BCM pin actually wired to the relay (17 in the reference build).</td></tr>
     <tr><td><code>ALARM_RELAY_ACTIVE_HIGH</code></td><td><code>1</code></td><td>Set to <code>0</code> if your relay module is active-low.</td></tr>
     <tr><td><code>ALARM_SYNC_POLL_SECONDS</code></td><td><code>3.0</code></td><td>How often the relay's physical state is reconciled against the app's alarm status.</td></tr>
     <tr><td><code>DRY_RUN</code></td><td><code>0</code></td><td>Set to <code>1</code> to develop/test on a non-Pi machine - GPIO/PC-SC/reader calls become logged no-ops.</td></tr>

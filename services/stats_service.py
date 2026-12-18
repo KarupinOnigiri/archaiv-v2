@@ -766,13 +766,16 @@ def _write_sheet(wb, title, headers, rows_as_lists):
     """Mag-himo og bag-ong Excel sheet nga naay bold header row, autofit
     nga column widths, ug frozen header."""
     ws = wb.create_sheet(title=title[:31])  # Excel sheet-name length limit
-    ws.append(headers)
-    for cell in ws[1]:
-        cell.font = Font(bold=True)
-    for row in rows_as_lists:
-        ws.append(row)
+    from openpyxl.cell import WriteOnlyCell
+
     _autofit(ws, headers, rows_as_lists)
     ws.freeze_panes = "A2"
+    cells = [WriteOnlyCell(ws, value=value) for value in headers]
+    for cell in cells:
+        cell.font = Font(bold=True)
+    ws.append(cells)
+    for row in rows_as_lists:
+        ws.append(row)
 
 
 # - Per-widget (headers, rows_as_lists) builders --------------------------
@@ -1184,8 +1187,7 @@ def build_export_sections(conn, section_ids, ctx):
 def export_workbook_bytes(sections):
     """I-convert ang mga section ngadto sa .xlsx bytes, usa ka sheet matag
     section."""
-    wb = Workbook()
-    wb.remove(wb.active)
+    wb = Workbook(write_only=True)
     for _wid, title, headers, rows in sections:
         _write_sheet(wb, title, headers, rows)
     buf = io.BytesIO()
@@ -1206,7 +1208,11 @@ def export_zip_bytes(sections):
     with zipfile.ZipFile(zip_buf, "w", zipfile.ZIP_DEFLATED) as zf:
         for _wid, title, headers, rows in sections:
             safe_title = sanitize_export_filename(None, title)
-            zf.writestr(f"{safe_title}.csv", _rows_to_csv_bytes(headers, rows))
+            with zf.open(f"{safe_title}.csv", "w") as stream:
+                with io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
+                    writer = csv.writer(text)
+                    writer.writerow(headers)
+                    writer.writerows(rows)
     return zip_buf.getvalue()
 
 

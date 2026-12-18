@@ -91,6 +91,7 @@ def record_rfid_event(
     client_detected_at_ms=None,
     server_processed_at_ms=None,
     rssi_dbm=None,
+    delivery_id=None,
 ):
     """I-classify ang usa ka de-duplicated nga detection event ug i-log.
 
@@ -112,6 +113,10 @@ def record_rfid_event(
     rfid_tag_scanned = (rfid_tag_scanned or "").strip()
     if not rfid_tag_scanned:
         return None, _no_ctx({"error": "Missing required field: rfid_tag_scanned"}, 400)
+
+    if delivery_id is not None:
+        if len(delivery_id) != 32 or any(c not in "0123456789abcdef" for c in delivery_id):
+            return None, _no_ctx({"error": "Invalid delivery identifier"}, 400)
 
     asset = conn.execute(
         "SELECT id, asset_id, status FROM assets WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL",
@@ -155,9 +160,9 @@ def record_rfid_event(
             """
             INSERT INTO rfid_events (
                 rfid_tag_scanned, asset_id, classification, alarm_activated, member_id,
-                client_detected_at_ms, server_processed_at_ms, rssi_dbm
+                client_detected_at_ms, server_processed_at_ms, rssi_dbm, delivery_id
             )
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 rfid_tag_scanned,
@@ -168,11 +173,27 @@ def record_rfid_event(
                 client_detected_at_ms,
                 server_processed_at_ms,
                 _normalize_rssi_dbm(rssi_dbm),
+                delivery_id,
             ),
         )
         conn.commit()
     except sqlite3.Error as e:
         conn.rollback()
+        if delivery_id and isinstance(e, sqlite3.IntegrityError):
+            previous = conn.execute(
+                "SELECT * FROM rfid_events WHERE delivery_id = ?", (delivery_id,)
+            ).fetchone()
+            if previous:
+                if (previous["rfid_tag_scanned"] != rfid_tag_scanned
+                        or previous["client_detected_at_ms"] != client_detected_at_ms):
+                    return None, _no_ctx({"error": "Delivery identifier reused"}, 409)
+                return {
+                    "id": previous["id"],
+                    "classification": previous["classification"],
+                    "asset_id": previous["asset_id"],
+                    "alarm_activated": bool(previous["alarm_activated"]
+                                            and previous["alarm_deactivated_at"] is None),
+                }, None
         logger.error(f"Failed to record RFID event: {e}")
         return None, _no_ctx({"error": "Failed to record detection event"}, 500)
 

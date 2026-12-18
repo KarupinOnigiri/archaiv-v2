@@ -592,7 +592,7 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
 // visible - no point hitting the DB every second while looking at Trends.
 (function startLogPolling() {
   const view = document.getElementById('monitoring-log-view');
-  let tableBusy = false, countsBusy = false;
+  let tableBusy = false;
   const tableTimer = setInterval(async function () {
   if (document.hidden || !view.isConnected || tableBusy) return;
   if (document.getElementById('monitoring-log-view').classList.contains('hidden')) return;
@@ -634,44 +634,18 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
   finally { tableBusy = false; }
 }, 1000);
 
-// Same 1s live-update goal as the table poll above, but for the stat
-// cards' counts - deliberately NOT via re-rendering monitoring/_stat_cards.html
-// on a timer. That partial's cards carry JS-applied highlight classes
-// (ring-2/stat-card-active/etc., see updateMonitoringStatCardUI above) for
-// whichever classification is currently selected; swapping the whole
-// partial wipes and reapplies them every tick, and since those classes
-// have a CSS transition, that visibly re-animates the glow even when
-// nothing changed - the same flicker bug the table's own poll hit, just
-// for stat cards specifically. Fetching just the four numbers and writing
-// them into the existing <p id="stat-count-*"> elements' text never
-// touches those classes or the DOM nodes at all, so there's nothing to
-// flicker regardless of how often this runs.
-async function pollMonitoringStatCounts() {
-  try {
-    const res = await fetch('/api/v1/monitoring/stat-cards/counts');
-    if (!res.ok) return; // best-effort - a hiccup here shouldn't interrupt anyone
-    const counts = await res.json();
+function updateCounts(event) {
     if (!view.isConnected) return;
-    document.getElementById('stat-count-total').textContent = counts.stat_total;
-    document.getElementById('stat-count-authorized').textContent = counts.stat_authorized;
-    document.getElementById('stat-count-unauthorized').textContent = counts.stat_unauthorized;
-    document.getElementById('stat-count-unknown').textContent = counts.stat_unknown;
-  } catch (err) {
-    // Network hiccup - next tick tries again, nothing to surface here.
+    for (const key of ['total', 'authorized', 'unauthorized', 'unknown']) {
+      const element = document.getElementById('stat-count-' + key);
+      if (element) element.textContent = event.detail['stat_' + key];
+    }
   }
-}
-
-const countTimer = setInterval(async function () {
-  if (document.hidden || !view.isConnected || countsBusy) return;
-  if (document.getElementById('monitoring-log-view').classList.contains('hidden')) return;
-  countsBusy = true;
-  try { await pollMonitoringStatCounts(); }
-  finally { countsBusy = false; }
-}, 1000);
+  document.body.addEventListener('monitoringCounts', updateCounts);
   document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
     if (!e.detail.elt.contains(view)) return;
     clearInterval(tableTimer);
-    clearInterval(countTimer);
+    document.body.removeEventListener('monitoringCounts', updateCounts);
     document.removeEventListener('htmx:beforeCleanupElement', cleanup);
   });
 })();
@@ -782,7 +756,7 @@ function formatDetectedAtTime(dbTimestamp) {
   return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', second: '2-digit', hour12: true });
 }
 
-async function fetchMonitoringTrends() {
+async function fetchMonitoringTrends(page = RFID_TABLE_STATE.page, size = RFID_TABLE_STATE.pageSize, pageOnly = false) {
   const view = document.getElementById('monitoring-trends-view');
   if (!view) return;
   if (view.pendingTrends) view.pendingTrends.abort();
@@ -791,20 +765,35 @@ async function fetchMonitoringTrends() {
   const params = getMonitoringFilterParams();
   params.delete('q'); // trends aggregate over classification/date only, not free-text search
   const exportLink = document.getElementById('trend-rfid-response-export-link');
-  if (exportLink) exportLink.href = '/api/v1/monitoring/trends/rfid-response-timing.csv?' + params.toString();
+  const filters = params.toString();
+  pageOnly = pageOnly && filters === RFID_TABLE_STATE.filters;
+  params.set('timing_page', page);
+  params.set('timing_size', size);
+  if (pageOnly) params.set('page_only', '1');
+  if (exportLink) exportLink.href = '/api/v1/monitoring/trends/rfid-response-timing.csv?' + filters;
   try {
     const res = await fetch('/api/v1/monitoring/trends?' + params.toString(), {signal: controller.signal});
     if (res.status === 401) { showSessionTimeoutModal(); return; }
     if (!res.ok) return;
     const data = await res.json();
     if (!view.isConnected || controller.signal.aborted) return;
+    if (pageOnly) {
+      if (data.events.length === 0) return fetchMonitoringTrends(1, size);
+      Object.assign(RFID_TABLE_STATE, {page, pageSize: size, events: data.events});
+      drawRfidResponseTable();
+      return;
+    }
+    view.cachedCharts = data;
     renderDailyVolumeChart(data.daily_volume);
     renderHourlyChart(data.hourly_distribution);
     renderUnknownRateChart(data.unknown_tag_rate);
     renderResponseKpis(data.alarm_response);
     renderRfidResponseKpis(data.rfid_response_timing);
     renderRfidResponseChart(data.rfid_response_timing.events.slice(0, 200)); // chart stays readable; table below has every event
-    renderRfidResponseTable(data.rfid_response_timing.events);
+    const timing = data.rfid_response_timing;
+    Object.assign(RFID_TABLE_STATE, {filters, page: timing.page, pageSize: size,
+                                     total: timing.total, events: timing.rows});
+    drawRfidResponseTable();
   } catch (err) {
     // Trends is a supplementary view - a network hiccup here shouldn't
     // block the Log tab, which has its own error handling.
@@ -889,23 +878,12 @@ function escapeHtml(value) {
 // Pagination state for the Trends RFID timing table
 var RFID_TABLE_STATE = { events: [], page: 1, pageSize: 25 };
 
-function renderRfidResponseTable(events) {
-  // Keeps the current page when the table refreshes with the same filters
-  RFID_TABLE_STATE.events = events;
-  const totalPages = Math.max(1, Math.ceil(events.length / RFID_TABLE_STATE.pageSize));
-  if (RFID_TABLE_STATE.page > totalPages) RFID_TABLE_STATE.page = 1;
-  drawRfidResponseTable();
+function setRfidTablePage(page) {
+  fetchMonitoringTrends(page, RFID_TABLE_STATE.pageSize, true);
 }
 
-function setRfidTablePage(p) {
-  RFID_TABLE_STATE.page = p;
-  drawRfidResponseTable();
-}
-
-function setRfidTablePageSize(n) {
-  RFID_TABLE_STATE.pageSize = parseInt(n, 10);
-  RFID_TABLE_STATE.page = 1;
-  drawRfidResponseTable();
+function setRfidTablePageSize(size) {
+  fetchMonitoringTrends(1, Number(size), true);
 }
 
 function drawRfidResponseTable() {
@@ -916,12 +894,12 @@ function drawRfidResponseTable() {
     return;
   }
 
-  const total = events.length;
+  const total = RFID_TABLE_STATE.total;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const start = (page - 1) * pageSize;
   const end = Math.min(start + pageSize, total);
 
-  const rows = events.slice(start, end).map((e) => `
+  const rows = events.map((e) => `
     <tr class="border-t border-base-200">
       <td class="py-1.5 text-sm whitespace-nowrap">${formatDetectedAtFull(e.detected_at)}</td>
       <td class="py-1.5 text-sm font-mono">${escapeHtml(e.rfid_tag_scanned)}</td>
@@ -1080,7 +1058,12 @@ function renderUnknownRateChart(rows) {
   const observer = new MutationObserver(function () {
   if (!trendsView.isConnected) return;
   if (document.getElementById('monitoring-trends-view').classList.contains('hidden')) return;
-  fetchMonitoringTrends();
+  const data = trendsView.cachedCharts;
+  if (!data) return;
+  renderDailyVolumeChart(data.daily_volume);
+  renderHourlyChart(data.hourly_distribution);
+  renderUnknownRateChart(data.unknown_tag_rate);
+  renderRfidResponseChart(data.rfid_response_timing.events);
 });
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {

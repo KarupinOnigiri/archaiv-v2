@@ -57,9 +57,9 @@
   </ul>
 
   <h2 id="alarm-circuit">Alarm Circuit</h2>
-  <p>The alarm relay is wired to Raspberry Pi GPIO 18 (BCM numbering) through an intermediate <strong>2N2222 NPN transistor</strong> stage, rather than driving the relay module's trigger input directly:</p>
+  <p>The alarm relay is wired to Raspberry Pi GPIO 17 (BCM numbering) through an intermediate <strong>2N2222 NPN transistor</strong> stage, rather than driving the relay module's trigger input directly:</p>
   <ol>
-    <li>GPIO 18's 3.3V logic-level output switches the transistor.</li>
+    <li>GPIO 17's 3.3V logic-level output switches the transistor.</li>
     <li>The transistor supplies the 5V signal the relay module's trigger side actually requires.</li>
     <li>The relay closes on its isolated, higher-current output side to switch the 12V Warning Lamp with Buzzer.</li>
   </ol>

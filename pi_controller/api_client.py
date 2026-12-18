@@ -8,6 +8,8 @@ import logging
 import threading
 
 import requests
+import uuid
+import time
 
 from . import config
 
@@ -59,16 +61,25 @@ def record_detection(rfid_tag_scanned, client_detected_at_ms=None, rssi_dbm=None
         payload["client_detected_at_ms"] = client_detected_at_ms
     if rssi_dbm is not None:
         payload["rssi_dbm"] = rssi_dbm
-    try:
-        response = _session().post(
-            url,
-            json=payload,
-            headers=_headers(),
-            timeout=_TIMEOUT_SECONDS,
-        )
-    except requests.RequestException as e:
-        logger.error(f"Failed to reach {url}: {e}")
-        return None
+    headers = _headers()
+    headers["X-RFID-Delivery-ID"] = uuid.uuid4().hex
+    for attempt in range(2):
+        try:
+            response = _session().post(
+                url, json=payload, headers=headers, timeout=_TIMEOUT_SECONDS
+            )
+        except requests.RequestException as exc:
+            if attempt:
+                logger.error("Detection delivery failed: %s", exc)
+                return None
+            time.sleep(0.1)
+            continue
+        if response.status_code not in (408, 429, 502, 503, 504) or attempt:
+            break
+        delay = response.headers.get("Retry-After", "1")
+        if not delay.isdecimal() or len(delay) > 2 or int(delay) > 2:
+            break
+        time.sleep(max(0.1, int(delay)))
 
     if response.status_code != 200:
         logger.error(

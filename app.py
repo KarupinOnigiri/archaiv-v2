@@ -59,7 +59,11 @@ logging.basicConfig(
         logging.StreamHandler(),
         # Rotating, not plain - keeps the log from filling up the Pi's small SD card.
         logging.handlers.RotatingFileHandler(
-            os.path.join(root_dir, "toolroom.log"),
+            os.path.join(
+                os.environ.get("TOOLROOM_INSTANCE_DIR", root_dir)
+                if os.environ.get("TOOLROOM_TESTING") == "1" else root_dir,
+                "toolroom.log",
+            ),
             maxBytes=5 * 1024 * 1024,
             backupCount=5,
         ),
@@ -111,6 +115,11 @@ if TRUSTED_PROXY_HOPS > 0:
     )
 
 
+from utils.uploads import table_image
+
+app.jinja_env.filters["table_image"] = table_image
+
+
 @app.context_processor
 def inject_csrf_token():
     """Runs sa matag template render - mag-inject sa csrf_token,
@@ -129,13 +138,9 @@ def inject_csrf_token():
             "staff_barcode_id": "",
         }
 
-    session = conn.execute(
-        "SELECT csrf_token FROM sessions WHERE token = ?", (token,)
-    ).fetchone()
-
     staff_member = conn.execute(
         """
-        SELECT staff.id AS staff_id, staff.role,
+        SELECT sessions.csrf_token, staff.id AS staff_id, staff.role,
                staff.notify_due_soon, staff.notify_overdue, staff.notify_requests,
                members.first_name, members.last_name, members.barcode_id,
                members.member_type, members.batch,
@@ -154,7 +159,7 @@ def inject_csrf_token():
         get_notification_bell_context(
             conn, staff_member["staff_id"], staff_member["role"], staff_member
         )
-        if session and staff_member
+        if staff_member
         else ([], 0)
     )
     # Sidebar "Approvals" badge count - see get_pending_approvals_count for scoping rules.
@@ -187,7 +192,7 @@ def inject_csrf_token():
     conn.close()
 
     return {
-        "csrf_token": session["csrf_token"] if session else "",
+        "csrf_token": staff_member["csrf_token"] if staff_member else "",
         "feature_flags": feature_flags,
         "staff_first_name": staff_member["first_name"] if staff_member else "",
         "staff_full_name": (
@@ -277,18 +282,26 @@ init_db()
 seed_initial_admin()
 
 
+def run_scheduled_job(job):
+    """Keep failed jobs from leaking pending writes into the next worker task."""
+    try:
+        job()
+    finally:
+        cleanup_request_transaction()
+
+
 scheduler = BackgroundScheduler()
-scheduler.add_job(cleanup_stale_checkout_sessions, "interval", minutes=5)
-scheduler.add_job(cleanup_expired_sessions, "interval", minutes=30)
-scheduler.add_job(sweep_overdue_members, "interval", minutes=15)
-scheduler.add_job(sync_loan_notifications, "interval", minutes=15)
+scheduler.add_job(run_scheduled_job, "interval", args=[cleanup_stale_checkout_sessions], minutes=5)
+scheduler.add_job(run_scheduled_job, "interval", args=[cleanup_expired_sessions], minutes=30)
+scheduler.add_job(run_scheduled_job, "interval", args=[sweep_overdue_members], minutes=15)
+scheduler.add_job(run_scheduled_job, "interval", args=[sync_loan_notifications], minutes=15)
 # Hourly is plenty - maintenance due-dates are day-granularity, not minute.
-scheduler.add_job(sweep_maintenance_due, "interval", hours=1)
-scheduler.add_job(sweep_expired_reservations, "interval", minutes=30)
+scheduler.add_job(run_scheduled_job, "interval", args=[sweep_maintenance_due], hours=1)
+scheduler.add_job(run_scheduled_job, "interval", args=[sweep_expired_reservations], minutes=30)
 # Polls every 30 min; the function itself decides whether a backup is actually due.
-scheduler.add_job(run_scheduled_backup, "interval", minutes=30)
+scheduler.add_job(run_scheduled_job, "interval", args=[run_scheduled_backup], minutes=30)
 # Hourly is fine - retention windows are day-granularity, not minute.
-scheduler.add_job(run_scheduled_archive_purge, "interval", hours=1)
+scheduler.add_job(run_scheduled_job, "interval", args=[run_scheduled_archive_purge], hours=1)
 
 debug_mode = os.environ.get("FLASK_DEBUG", "0") == "1"
 # Set by tests/conftest.py - a background scheduler thread polling a
@@ -329,7 +342,7 @@ def health():
     gikinahanglan - para ni sa watchdog script."""
     try:
         conn = get_db_connection()
-        conn.execute("SELECT 1")
+        conn.execute("SELECT 1 FROM schema_migrations LIMIT 1").fetchone()
         conn.close()
         return jsonify({"status": "ok"}), 200
     except Exception as e:
