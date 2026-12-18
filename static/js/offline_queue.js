@@ -121,7 +121,22 @@
     }, delayMs);
   }
 
+  var draining = false;
   async function drainQueue() {
+    if (draining) return;
+    draining = true;
+    try {
+      if (navigator.locks && navigator.locks.request) {
+        await navigator.locks.request(STORAGE_KEY, drainOnce);
+      } else {
+        await drainOnce();
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  async function drainOnce() {
     if (navigator.onLine === false) return;
     var items = loadQueue();
     if (items.length === 0) return;
@@ -132,7 +147,7 @@
       var item = items[i];
       try {
         var res = await fetch(item.url, item.options);
-        if (res.ok || (res.status >= 400 && res.status < 500)) {
+        if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408)) {
           // Either it worked, or the server has a definitive (non-retryable)
           // answer for it now (e.g. the cart/session it targeted no longer
           // exists) - either way, stop retrying this item.
@@ -141,7 +156,10 @@
             try { cb(res); } catch (cbErr) { /* UI callback errors shouldn't break draining the rest */ }
             delete pendingCallbacks[item.id];
           }
-          syncedCount++;
+          if (res.ok) syncedCount++;
+          else if (typeof window.showToast === 'function') {
+            window.showToast('Could not sync ' + item.label + ' (HTTP ' + res.status + '). Please check the scan.', 'error');
+          }
           continue;
         }
         throw new Error('Server error ' + res.status);
@@ -159,7 +177,11 @@
         remaining.push(item);
       }
     }
-    saveQueue(remaining);
+    // Keep scans added while a request was in flight.
+    var processed = new Set(items.map(function (item) { return item.id; }));
+    saveQueue(remaining.concat(loadQueue().filter(function (item) {
+      return !processed.has(item.id);
+    })));
     notifyQueueChanged();
     if (syncedCount > 0 && typeof window.showToast === 'function') {
       window.showToast('Synced ' + syncedCount + ' pending scan' + (syncedCount === 1 ? '' : 's') + '.', 'success');

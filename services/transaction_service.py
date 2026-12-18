@@ -1110,6 +1110,10 @@ def get_checkout_session_detail(conn, session_id, staff_id):
 # # # RETURN (API action) -----------------------------------------------
 
 
+class _AlreadyReturned(Exception):
+    """Another worker won the return while we were reading the asset."""
+
+
 def _finalize_return(transaction, asset, member, staff_id, condition_in, return_remarks, conn):
     """Core return logic nga gi-share sa scan-return ug row-action return -
     ang caller ang tag-iya sa iyang own commit/log."""
@@ -1117,15 +1121,18 @@ def _finalize_return(transaction, asset, member, staff_id, condition_in, return_
     is_disposed = final_condition == "disposed"
     new_status = "available" if final_condition == "functional" else "maintenance"
 
-    conn.execute(
+    claim = conn.execute(
         """
         UPDATE transactions
         SET time_in = datetime('now', 'localtime'), status = 'returned',
             returned_by_staff_id = ?, return_remarks = ?, condition_in = ?
-        WHERE id = ?
+        WHERE id = ? AND status = 'borrowed'
         """,
         (staff_id, return_remarks, final_condition, transaction["id"]),
     )
+
+    if claim.rowcount != 1:
+        raise _AlreadyReturned()
 
     if is_disposed:
         # disposed is terminal - soft-delete now instead of parking it in 'maintenance'
@@ -1251,6 +1258,9 @@ def return_asset_by_scan(conn, asset_code, member_barcode, staff_id, condition_i
 
     try:
         result = _finalize_return(transaction, asset, member, staff_id, condition_in, return_remarks, conn)
+    except _AlreadyReturned:
+        conn.rollback()
+        return None, (jsonify({"error": "This transaction has already been returned"}), 400)
     except Exception:
         conn.rollback()
         raise
@@ -1378,6 +1388,9 @@ def return_transaction_by_id(conn, transaction_id, staff_id, condition_in, retur
 
     try:
         result = _finalize_return(transaction, asset, member, staff_id, condition_in, return_remarks, conn)
+    except _AlreadyReturned:
+        conn.rollback()
+        return None, (jsonify({"error": "This transaction has already been returned"}), 400)
     except Exception:
         conn.rollback()
         raise

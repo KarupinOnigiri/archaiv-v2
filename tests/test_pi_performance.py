@@ -95,3 +95,16 @@ class PiTests(unittest.TestCase):
         db.executemany('INSERT INTO transactions VALUES (?,?)',
                        [('borrowed','2000-01-01'),('borrowed',None),('returned','2000-01-01')])
         self.assertEqual(db.execute(sql).fetchone(), (2,1))
+
+    def test_competing_return(self):
+        import ast
+        source = Path(__file__).resolve().parents[1]/'services/transaction_service.py'
+        tree = ast.parse(source.read_text(encoding='utf8'))
+        fn = next(n for n in tree.body if getattr(n,'name','')=='_finalize_return')
+        sql = next(n.value for n in ast.walk(fn) if isinstance(n,ast.Constant)
+                   and isinstance(n.value,str) and 'UPDATE transactions' in n.value)
+        db = sqlite3.connect(':memory:')
+        self.addCleanup(db.close)
+        db.executescript("CREATE TABLE transactions(id,status,time_in,returned_by_staff_id,return_remarks,condition_in); INSERT INTO transactions(id,status) VALUES(1,'borrowed');")
+        for staff, expected in [(1,1),(2,0)]:
+            self.assertEqual(db.execute(sql,(staff,'','functional',1)).rowcount,expected)
