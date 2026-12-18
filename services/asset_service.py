@@ -108,30 +108,6 @@ def _no_ctx(error_payload, status):
     return (error_payload, status, {})
 
 
-def _ensure_category_sort_order_column():
-    """Dugangan ang sort_order sa categories kung wala pa, backfilled
-    alphabetically. Safe rerun-on."""
-    conn = get_db_connection()
-    try:
-        existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(categories)").fetchall()}
-        if "sort_order" not in existing_cols:
-            conn.execute("ALTER TABLE categories ADD COLUMN sort_order INTEGER")
-            rows = conn.execute("SELECT id FROM categories ORDER BY name").fetchall()
-            for position, row in enumerate(rows):
-                conn.execute("UPDATE categories SET sort_order = ? WHERE id = ?", (position, row["id"]))
-            conn.commit()
-            logger.info("Added categories.sort_order and backfilled %d row(s)", len(rows))
-    except sqlite3.Error:
-        conn.rollback()
-        logger.exception("Failed to ensure categories.sort_order column")
-    finally:
-        conn.close()
-
-
-# Runs once at import time, same as it did at module load in routes/assets.py.
-_ensure_category_sort_order_column()
-
-
 def fetch_asset_images(asset_id, conn):
     """Mobalik ug {1: row_or_None, 2: row_or_None} para ang templates
     makaindex base sa slot number."""

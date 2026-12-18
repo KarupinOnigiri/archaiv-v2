@@ -1,11 +1,34 @@
 """Asset CRUD, soft-delete/undo/restore, bulk operations, categories, and
 role gating - routes/assets.py + services/asset_service.py."""
 
-from tests.conftest import TEST_PASSWORD, make_asset
+import database
 from services import asset_service
+from tests.conftest import TEST_PASSWORD, make_asset
 
 
 # # # READ ---------------------------------------------------------------
+
+
+def test_assets_page_loads_on_fresh_install(as_admin):
+    client, _, _ = as_admin
+    assert client.get("/assets").status_code == 200
+
+
+def test_category_order_upgrades_alphabetically_and_preserves_custom_order(conn):
+    conn.execute("ALTER TABLE categories DROP COLUMN sort_order")
+    conn.executemany("INSERT INTO categories (name) VALUES (?)", [("Wrenches",), ("Drills",)])
+    conn.commit()
+
+    database.init_db()
+    assert [(row["name"], row["sort_order"]) for row in asset_service.list_categories(conn)] == [
+        ("Drills", 0),
+        ("Wrenches", 1),
+    ]
+
+    conn.execute("UPDATE categories SET sort_order = 1 - sort_order")
+    conn.commit()
+    database.init_db()
+    assert [row["name"] for row in asset_service.list_categories(conn)] == ["Wrenches", "Drills"]
 
 
 def test_get_asset_success(as_admin, asset_id):

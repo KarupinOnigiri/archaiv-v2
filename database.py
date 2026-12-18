@@ -272,6 +272,24 @@ def harden_backup_file(path):
     _chmod_best_effort(path, 0o600)
 
 
+def _ensure_category_sort_order(conn):
+    """Initialize category ordering after migrations have created the table."""
+    with conn:
+        conn.execute("BEGIN IMMEDIATE")
+        columns = conn.execute("PRAGMA table_info(categories)").fetchall()
+        if any(column["name"] == "sort_order" for column in columns):
+            return False
+
+        conn.execute("ALTER TABLE categories ADD COLUMN sort_order INTEGER")
+        rows = conn.execute("SELECT id FROM categories ORDER BY name").fetchall()
+        conn.executemany(
+            "UPDATE categories SET sort_order = ? WHERE id = ?",
+            ((position, row["id"]) for position, row in enumerate(rows)),
+        )
+    logger.info("Added categories.sort_order and backfilled %d row(s)", len(rows))
+    return True
+
+
 def init_db():
     """Mag-apply sa mga wala pa na-run nga migration sa migrations/,
     sunod sa filename order. Safe matag startup - walay mahitabo kung
@@ -306,10 +324,12 @@ def init_db():
             conn.close()
             raise RuntimeError(f"Migration {filename} failed: {e}") from e
 
-    if pending:
-        _write_schema_snapshot(conn)
-
-    conn.close()
+    try:
+        category_order_added = _ensure_category_sort_order(conn)
+        if pending or category_order_added:
+            _write_schema_snapshot(conn)
+    finally:
+        conn.close()
     # Re-run now that toolroom.db actually exists on disk.
     harden_data_permissions()
 

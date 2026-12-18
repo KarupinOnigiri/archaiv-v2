@@ -46,11 +46,7 @@ from extensions import limiter  # noqa: E402
 from services.login_service import start_session  # noqa: E402
 from services.member_service import create_member, add_department  # noqa: E402
 from services.staff_service import create_staff  # noqa: E402
-from services.asset_service import (  # noqa: E402
-    create_asset,
-    add_category,
-    _ensure_category_sort_order_column,
-)
+from services.asset_service import create_asset, add_category  # noqa: E402
 
 TEST_PASSWORD = "TestPassword123!"
 
@@ -72,11 +68,6 @@ def fresh_db(tmp_path, monkeypatch):
     monkeypatch.setattr(database, "DB_PATH", db_path)
     monkeypatch.setattr(database, "INSTANCE_DIR", instance_dir)
     database.init_db()
-    # asset_service.py adds categories.sort_order lazily, once, at module
-    # import time - which already happened against the session-init DB
-    # before this test's DB existed, so it never ran against this one.
-    # Re-run it now so add_category()/category_id both work per test.
-    _ensure_category_sort_order_column()
     # flask-limiter's in-memory storage is process-wide and `app` is only
     # ever created once for the whole test session (see module docstring)
     # - without this, request counts from an earlier test's /login
