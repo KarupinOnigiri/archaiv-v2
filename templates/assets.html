@@ -95,7 +95,7 @@
 
     <div class="relative mb-5" style="position: relative;">
 
-    <div id="filter-row" class="flex flex-wrap items-center gap-3">
+    <div id="filter-row" class="compact-filter-toolbar flex flex-wrap items-center gap-3">
 
       <button type="button" id="refresh-assets-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list" aria-label="Refresh inventory list" onclick="refreshAssetsTable()">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -108,7 +108,7 @@
       <input type="hidden" id="maintenance-due-filter" name="maintenance_due"
              value="{{ '1' if request.args.get('maintenance_due') == '1' else '' }}">
 
-      <div id="search-filter-wrap" class="join w-64 shrink-0 rounded-lg transition-shadow" data-tooltip="Search">
+      <div id="search-filter-wrap" class="join filter-search rounded-lg transition-shadow" data-tooltip="Search">
         <div class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-base-content/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
         </div>
@@ -155,32 +155,6 @@
         </select>
       </div>
 
-      <div id="condition-filter-wrap" class="join rounded-lg transition-shadow" data-tooltip="Condition">
-        <!-- Wrench icon, not a gear - a gear reads as "settings", which
-             this filter (asset condition) isn't. Same wrench glyph the
-             table's own "Mark Calibrated" row action already uses, for
-             consistency. -->
-        <button type="button" id="condition-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
-                onclick="clearConditionFilter()" aria-label="Clear condition filter" data-tooltip="Clear condition filter" disabled>
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
-        </button>
-        <select id="condition-filter" name="condition"
-                aria-label="Filter by condition"
-                class="select select-bordered select-sm join-item w-36"
-                hx-get="/api/v1/assets"
-                hx-trigger="change"
-                hx-target="#asset-table-container"
-                hx-swap="innerHTML"
-                hx-indicator="#table-spinner"
-                hx-include="#asset-search, #category-filter, #status-filter, #deleted-from-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
-                hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-          <option value="">Condition</option>
-          {% for c in ["functional", "inoperable", "for_repair", "disposed"] %}
-          <option value="{{ c }}" {% if condition_filter == c %}selected{% endif %}>{{ c | humanize }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
       <div id="status-filter-wrap" class="join rounded-lg transition-shadow {% if show_archived %}hidden{% endif %}" data-tooltip="Status">
         <button type="button" id="status-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
                 onclick="clearStatusFilter()" aria-label="Clear status filter" data-tooltip="Clear status filter" disabled>
@@ -203,73 +177,100 @@
         </select>
       </div>
 
-      <div id="archived-date-filters" class="join rounded-lg transition-shadow {% if not show_archived %}hidden{% endif %}" data-tooltip="Deleted date range">
-        <button type="button" id="date-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
-                onclick="clearDeletedDateFilter()" aria-label="Clear deleted date range filter" data-tooltip="Clear deleted date range filter" disabled>
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
-        </button>
-        <input type="date" id="deleted-from-filter" name="deleted_from"
-               aria-label="Deleted from date"
-               class="input input-bordered input-sm join-item w-28"
-               value="{{ deleted_from or '' }}"
-               data-tooltip="Deleted from"
-               hx-get="/api/v1/assets"
-               hx-trigger="change"
-               hx-target="#asset-table-container"
-               hx-swap="innerHTML"
-               hx-indicator="#table-spinner"
-               hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
-               hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-        <div class="join-item flex items-center px-1.5 h-8 border-t border-b border-base-300 bg-base-100 text-base-content/40 text-sm" aria-hidden="true">&ndash;</div>
-        <input type="date" id="deleted-to-filter" name="deleted_to"
-               aria-label="Deleted to date"
-               class="input input-bordered input-sm join-item w-28"
-               value="{{ deleted_to or '' }}"
-               data-tooltip="Deleted to"
-               hx-get="/api/v1/assets"
-               hx-trigger="change"
-               hx-target="#asset-table-container"
-               hx-swap="innerHTML"
-               hx-indicator="#table-spinner"
-               hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #show-archived-toggle, #maintenance-due-filter"
-               hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-      </div>
-
       <button type="button" id="clear-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllFilters()" data-tooltip="Clear filters (Esc)" aria-label="Clear filters">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
         <span id="clear-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
       </button>
 
-      <!-- Thin divider so "Show archived" reads as part of this filter
-           row instead of floating alone in the open space to its left. -->
-      <div class="w-px h-6 bg-base-300 ml-auto" aria-hidden="true"></div>
+      <details class="filter-disclosure" {% if condition_filter or show_archived or deleted_from or deleted_to %}open{% endif %}>
+        <summary class="btn btn-outline btn-sm">More filters</summary>
+        <div class="filter-disclosure-fields">
+          <div id="condition-filter-wrap" class="join rounded-lg transition-shadow" data-tooltip="Condition">
+            <!-- Wrench icon, not a gear - a gear reads as "settings", which
+                 this filter (asset condition) isn't. Same wrench glyph the
+                 table's own "Mark Calibrated" row action already uses, for
+                 consistency. -->
+            <button type="button" id="condition-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
+                    onclick="clearConditionFilter()" aria-label="Clear condition filter" data-tooltip="Clear condition filter" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.77-3.77a6 6 0 01-7.94 7.94l-6.91 6.91a2.12 2.12 0 01-3-3l6.91-6.91a6 6 0 017.94-7.94l-3.76 3.76z"/></svg>
+            </button>
+            <select id="condition-filter" name="condition"
+                    aria-label="Filter by condition"
+                    class="select select-bordered select-sm join-item w-36"
+                    hx-get="/api/v1/assets"
+                    hx-trigger="change"
+                    hx-target="#asset-table-container"
+                    hx-swap="innerHTML"
+                    hx-indicator="#table-spinner"
+                    hx-include="#asset-search, #category-filter, #status-filter, #deleted-from-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
+                    hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+              <option value="">Condition</option>
+              {% for c in ["functional", "inoperable", "for_repair", "disposed"] %}
+              <option value="{{ c }}" {% if condition_filter == c %}selected{% endif %}>{{ c | humanize }}</option>
+              {% endfor %}
+            </select>
+          </div>
 
-      <label id="archived-toggle-label" data-tooltip="Toggle show archived (`)" class="flex items-center gap-2 text-sm cursor-pointer select-none px-2.5 py-1 rounded-full transition-colors {% if show_archived %}text-warning font-semibold bg-warning/10{% else %}text-base-content/70{% endif %}">
-        <!-- --input-color driven directly on change, not just toggle-warning
-             (see templates/staff/_feature_flags_modal.html's own comment for
-             why) - this toggle's hx-get only swaps #asset-table-container,
-             never this label/input itself, so the class Jinja renders here
-             stays frozen at whatever show_archived was on the last full page
-             load while the checkbox's own native checked state flips
-             instantly on click - toggle-warning:checked wouldn't match once
-             those two drift apart, leaving the knob gray even when now
-             checked. Driving the CSS variable directly in onchange keeps it
-             in sync with the actual state instead of the class. -->
-        <input type="checkbox" id="show-archived-toggle" name="show_archived"
-               value="1"
-               class="toggle toggle-sm"
-               style="{% if show_archived %}--input-color: var(--color-warning);{% endif %}"
-               {% if show_archived %}checked{% endif %}
-               onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-warning)' : '')"
-               hx-get="/api/v1/assets"
-               hx-trigger="change"
-               hx-target="#asset-table-container"
-               hx-swap="innerHTML"
-               hx-indicator="#table-spinner"
-               hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #maintenance-due-filter"
-               hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-        <span id="archived-toggle-text">{% if show_archived %}Viewing archived{% else %}Show archived{% endif %}</span>
-      </label>
+          <label id="archived-toggle-label" data-tooltip="Toggle show archived (`)" class="flex items-center gap-2 text-sm cursor-pointer select-none px-2.5 py-1 rounded-full transition-colors {% if show_archived %}text-warning font-semibold bg-warning/10{% else %}text-base-content/70{% endif %}">
+            <!-- --input-color driven directly on change, not just toggle-warning
+                 (see templates/staff/_feature_flags_modal.html's own comment for
+                 why) - this toggle's hx-get only swaps #asset-table-container,
+                 never this label/input itself, so the class Jinja renders here
+                 stays frozen at whatever show_archived was on the last full page
+                 load while the checkbox's own native checked state flips
+                 instantly on click - toggle-warning:checked wouldn't match once
+                 those two drift apart, leaving the knob gray even when now
+                 checked. Driving the CSS variable directly in onchange keeps it
+                 in sync with the actual state instead of the class. -->
+            <input type="checkbox" id="show-archived-toggle" name="show_archived"
+                   value="1"
+                   class="toggle toggle-sm"
+                   style="{% if show_archived %}--input-color: var(--color-warning);{% endif %}"
+                   {% if show_archived %}checked{% endif %}
+                   onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-warning)' : '')"
+                   hx-get="/api/v1/assets"
+                   hx-trigger="change"
+                   hx-target="#asset-table-container"
+                   hx-swap="innerHTML"
+                   hx-indicator="#table-spinner"
+                   hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #maintenance-due-filter"
+                   hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+            <span id="archived-toggle-text">{% if show_archived %}Viewing archived{% else %}Show archived{% endif %}</span>
+          </label>
+
+          <div id="archived-date-filters" class="join rounded-lg transition-shadow {% if not show_archived %}hidden{% endif %}" data-tooltip="Deleted date range">
+            <button type="button" id="date-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
+                    onclick="clearDeletedDateFilter()" aria-label="Clear deleted date range filter" data-tooltip="Clear deleted date range filter" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+            </button>
+            <input type="date" id="deleted-from-filter" name="deleted_from"
+                   aria-label="Deleted from date"
+                   class="input input-bordered input-sm join-item w-28"
+                   value="{{ deleted_from or '' }}"
+                   data-tooltip="Deleted from"
+                   hx-get="/api/v1/assets"
+                   hx-trigger="change"
+                   hx-target="#asset-table-container"
+                   hx-swap="innerHTML"
+                   hx-indicator="#table-spinner"
+                   hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
+                   hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+            <div class="join-item flex items-center px-1.5 h-8 border-t border-b border-base-300 bg-base-100 text-base-content/40 text-sm" aria-hidden="true">&ndash;</div>
+            <input type="date" id="deleted-to-filter" name="deleted_to"
+                   aria-label="Deleted to date"
+                   class="input input-bordered input-sm join-item w-28"
+                   value="{{ deleted_to or '' }}"
+                   data-tooltip="Deleted to"
+                   hx-get="/api/v1/assets"
+                   hx-trigger="change"
+                   hx-target="#asset-table-container"
+                   hx-swap="innerHTML"
+                   hx-indicator="#table-spinner"
+                   hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #show-archived-toggle, #maintenance-due-filter"
+                   hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+          </div>
+        </div>
+      </details>
 
     </div>
 

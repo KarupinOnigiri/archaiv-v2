@@ -426,6 +426,86 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   gap: 1rem;
 }
 
+.compact-filter-toolbar .filter-search {
+  flex: 1 1 13rem;
+  min-width: min(100%, 12rem);
+  max-width: 28rem;
+}
+
+.filter-search input {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.filter-disclosure {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.filter-disclosure[open] {
+  flex-basis: 100%;
+}
+
+.filter-disclosure summary {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  list-style: none;
+}
+
+.filter-disclosure summary::-webkit-details-marker {
+  display: none;
+}
+
+.filter-disclosure summary::after {
+  content: "";
+  width: .4rem;
+  height: .4rem;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-.1rem) rotate(45deg);
+}
+
+.filter-disclosure[open] summary::after {
+  transform: translateY(.1rem) rotate(225deg);
+}
+
+.filter-disclosure-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .625rem;
+  margin-top: .625rem;
+  padding: .625rem .75rem;
+  border: 1px solid var(--color-panel-border);
+  border-radius: .625rem;
+}
+
+@media (width < 64rem) {
+  .monitoring-table-scroll {
+    overflow-x: auto;
+  }
+
+  .monitoring-table-scroll table {
+    min-width: 52rem;
+  }
+}
+
+/* The three list pages with compact toolbars also fit tablet-width windows. */
+@media (48rem <= width < 64rem) {
+  body:has(#main-content .compact-filter-toolbar) > .app-size-notice {
+    display: none;
+  }
+
+  body:has(#main-content .compact-filter-toolbar) > .compact-app-shell {
+    display: flex;
+  }
+
+  body:has(#main-content .compact-filter-toolbar) #global-search-input {
+    width: 8rem;
+  }
+}
+
 .record-table-select-column {
   width: 2.5rem;
 }

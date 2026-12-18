@@ -23,6 +23,7 @@
 </th>
 {% endmacro %}
 
+<div class="monitoring-table-scroll" role="region" aria-label="Monitoring log" tabindex="0">
 <table class="table table-sm w-full table-fixed"
        data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}"
        data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}">
@@ -91,6 +92,7 @@
     {% endfor %}
   </tbody>
 </table>
+</div>
 
 <!-- Pagination footer - same numbered-with-ellipsis pattern as audit_log/_table.html. -->
 <div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-base-300">

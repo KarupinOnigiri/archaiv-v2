@@ -44,13 +44,13 @@
   <div class="bg-base-100 rounded-xl border border-panel p-5">
 
     <div class="relative mb-5">
-      <div id="filter-row" class="flex flex-wrap items-center gap-3">
+      <div id="filter-row" class="compact-filter-toolbar flex flex-wrap items-center gap-3">
 
         <button type="button" id="refresh-monitoring-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list" aria-label="Refresh monitoring log" onclick="refreshMonitoringTable()">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
         </button>
 
-        <div id="monitoring-search-wrap" class="join w-64 shrink-0 rounded-lg transition-shadow" data-tooltip="Search">
+        <div id="monitoring-search-wrap" class="join filter-search rounded-lg transition-shadow" data-tooltip="Search">
           <div class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-base-content/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
           </div>
@@ -93,64 +93,69 @@
           </select>
         </div>
 
-        <div id="monitoring-date-filters" class="join rounded-lg transition-shadow" data-tooltip="Detected date range">
-          <button type="button" id="monitoring-date-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
-                  onclick="applyMonitoringDateFilter('all')" aria-label="Clear date range filter" data-tooltip="Clear date range filter">
-            <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
-          </button>
-          <input type="date" id="monitoring-since-filter" name="since"
-                 aria-label="Detected from date"
-                 class="input input-bordered input-sm join-item w-32"
-                 value="{{ since }}"
-                 data-tooltip="From"
-                 hx-get="/api/v1/monitoring/table"
-                 hx-trigger="change"
-                 hx-target="#monitoring-table-container"
-                 hx-swap="innerHTML"
-                 hx-indicator="#table-spinner"
-                 hx-include="#monitoring-search, #monitoring-classification-filter, #monitoring-until-filter"
-                 hx-vals='{"limit": {{ limit }}, "offset": 0, "sort_by": "{{ sort_by }}", "sort_dir": "{{ sort_dir }}"}'>
-          <div class="join-item flex items-center px-1.5 h-8 border-t border-b border-base-300 bg-base-100 text-base-content/40 text-sm" aria-hidden="true">&ndash;</div>
-          <input type="date" id="monitoring-until-filter" name="until"
-                 aria-label="Detected to date"
-                 class="input input-bordered input-sm join-item w-32"
-                 value="{{ until }}"
-                 data-tooltip="To"
-                 hx-get="/api/v1/monitoring/table"
-                 hx-trigger="change"
-                 hx-target="#monitoring-table-container"
-                 hx-swap="innerHTML"
-                 hx-indicator="#table-spinner"
-                 hx-include="#monitoring-search, #monitoring-classification-filter, #monitoring-since-filter"
-                 hx-vals='{"limit": {{ limit }}, "offset": 0, "sort_by": "{{ sort_by }}", "sort_dir": "{{ sort_dir }}"}'>
-        </div>
-
-        <!-- Quick date presets. Today is the implicit default (see
-             routes/pages.py's monitoring_page) - these just make the other
-             common ranges one click instead of picking dates by hand. -->
-        <!-- Same plain-bordered join-item convention as the search/classification/
-             date boxes to its left, rather than daisyUI's own .btn chrome
-             (heavier border weight, different radius/font) - btn-outline stood
-             out as a visibly different size/weight next to its neighbors. -->
-        <div id="monitoring-date-quick-filters" class="join rounded-lg" data-tooltip="Quick date filter">
-          <button type="button" id="monitoring-date-quick-today-btn" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
-                  onclick="applyMonitoringDateFilter('today')" data-tooltip="Today's events">
-            Today
-          </button>
-          <button type="button" id="monitoring-date-quick-yesterday-btn" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
-                  onclick="applyMonitoringDateFilter('yesterday')" data-tooltip="Yesterday's events">
-            Yesterday
-          </button>
-          <button type="button" id="monitoring-date-quick-all-btn" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
-                  onclick="applyMonitoringDateFilter('all')" data-tooltip="Every event on record">
-            All time
-          </button>
-        </div>
-
         <button type="button" id="clear-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllMonitoringFilters()" data-tooltip="Clear filters (Esc)" aria-label="Clear filters">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
           <span id="clear-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
         </button>
+
+        <details class="filter-disclosure" {% if since or until %}open{% endif %}>
+          <summary class="btn btn-outline btn-sm">More filters</summary>
+          <div class="filter-disclosure-fields">
+            <div id="monitoring-date-filters" class="join rounded-lg transition-shadow" data-tooltip="Detected date range">
+              <button type="button" id="monitoring-date-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
+                      onclick="applyMonitoringDateFilter('all')" aria-label="Clear date range filter" data-tooltip="Clear date range filter">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
+              </button>
+              <input type="date" id="monitoring-since-filter" name="since"
+                     aria-label="Detected from date"
+                     class="input input-bordered input-sm join-item w-32"
+                     value="{{ since }}"
+                     data-tooltip="From"
+                     hx-get="/api/v1/monitoring/table"
+                     hx-trigger="change"
+                     hx-target="#monitoring-table-container"
+                     hx-swap="innerHTML"
+                     hx-indicator="#table-spinner"
+                     hx-include="#monitoring-search, #monitoring-classification-filter, #monitoring-until-filter"
+                     hx-vals='{"limit": {{ limit }}, "offset": 0, "sort_by": "{{ sort_by }}", "sort_dir": "{{ sort_dir }}"}'>
+              <div class="join-item flex items-center px-1.5 h-8 border-t border-b border-base-300 bg-base-100 text-base-content/40 text-sm" aria-hidden="true">&ndash;</div>
+              <input type="date" id="monitoring-until-filter" name="until"
+                     aria-label="Detected to date"
+                     class="input input-bordered input-sm join-item w-32"
+                     value="{{ until }}"
+                     data-tooltip="To"
+                     hx-get="/api/v1/monitoring/table"
+                     hx-trigger="change"
+                     hx-target="#monitoring-table-container"
+                     hx-swap="innerHTML"
+                     hx-indicator="#table-spinner"
+                     hx-include="#monitoring-search, #monitoring-classification-filter, #monitoring-since-filter"
+                     hx-vals='{"limit": {{ limit }}, "offset": 0, "sort_by": "{{ sort_by }}", "sort_dir": "{{ sort_dir }}"}'>
+            </div>
+
+            <!-- Quick date presets. Today is the implicit default (see
+                 routes/pages.py's monitoring_page) - these just make the other
+                 common ranges one click instead of picking dates by hand. -->
+            <!-- Same plain-bordered join-item convention as the search/classification/
+                 date boxes to its left, rather than daisyUI's own .btn chrome
+                 (heavier border weight, different radius/font) - btn-outline stood
+                 out as a visibly different size/weight next to its neighbors. -->
+            <div id="monitoring-date-quick-filters" class="join rounded-lg" data-tooltip="Quick date filter">
+              <button type="button" id="monitoring-date-quick-today-btn" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
+                      onclick="applyMonitoringDateFilter('today')" data-tooltip="Today's events">
+                Today
+              </button>
+              <button type="button" id="monitoring-date-quick-yesterday-btn" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
+                      onclick="applyMonitoringDateFilter('yesterday')" data-tooltip="Yesterday's events">
+                Yesterday
+              </button>
+              <button type="button" id="monitoring-date-quick-all-btn" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors"
+                      onclick="applyMonitoringDateFilter('all')" data-tooltip="Every event on record">
+                All time
+              </button>
+            </div>
+          </div>
+        </details>
 
         <span id="table-spinner" class="htmx-indicator loading loading-spinner loading-sm text-primary"></span>
       </div>
