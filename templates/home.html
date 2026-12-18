@@ -8,19 +8,64 @@
      rather than stretching the whole page into one giant list. -->
 <div class="flex flex-col gap-6 pt-6 pr-[1.875rem] pb-6 pl-6">
 
-  <!-- The big blue greeting banner used to live here (name + "Here's
-       what's happening..." + date/time) - removed entirely. It and the
-       top bar right above it read as two headers stacked before any real
-       content showed up. The date/time survives, moved into a small
-       subtitle under "Dashboard" in the top bar itself (base.html's
-       #content-header) - see that template for the actual clock. Nothing
-       else took its place; the stat cards below now start right after
-       the top bar instead of after a full-width banner. -->
+  {% if feature_flags.transactions or feature_flags.assets or staff.role in ["admin", "in_charge"] %}
+  <section aria-labelledby="dashboard-priorities-heading" class="space-y-3">
+    <h2 id="dashboard-priorities-heading" class="font-semibold">Needs attention</h2>
+    <div class="dashboard-priorities">
+      {% if feature_flags.transactions %}
+      <a href="/transactions?status=overdue" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-error/30 stat-card-glow" style="--stat-glow: var(--color-error)">
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-base-content/50 tracking-wide uppercase">Overdue</p>
+          <p class="text-2xl font-bold mt-1 {% if dash_loans_overdue %}text-error{% endif %}">{{ dash_loans_overdue }}</p>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-error/10 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+        </div>
+      </a>
+      {% endif %}
+      {% if staff.role in ["admin", "in_charge"] %}
+      <!-- Admin/in_charge: their actual job queue (review/decide), not just a count
+           to look at. pending_approvals_count covers everyone's requests, not just theirs. -->
+      <a href="/requests" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-warning/30 stat-card-glow" style="--stat-glow: var(--color-warning)">
+        <div class="min-w-0">
+          <p class="text-xs font-semibold text-base-content/50 tracking-wide uppercase">Pending Approvals</p>
+          <p class="text-2xl font-bold mt-1 {% if pending_approvals_count %}text-warning{% endif %}">{{ pending_approvals_count }}</p>
+        </div>
+        <div class="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center shrink-0">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        </div>
+      </a>
+      {% endif %}
+      {% if feature_flags.assets %}
+      <div class="bg-base-100 rounded-xl border border-panel p-4 flex flex-col">
+        <div class="flex items-center justify-between shrink-0 mb-2">
+          <h3 class="font-semibold text-sm">Maintenance Due</h3>
+          <a href="/assets?maintenance_due=1" aria-label="Maintenance Due" class="text-xs text-primary font-medium hover:underline">View all</a>
+        </div>
+        <div class="max-h-28 overflow-y-auto space-y-0.5">
+          {% for a in dash_maintenance_due %}
+          <a href="/assets?q={{ a.asset_id }}"
+             class="flex items-start gap-2 py-1.5 px-1 rounded-lg hover:bg-base-200/60 transition-colors">
+            <span class="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 bg-warning"></span>
+            <div class="min-w-0 flex-1">
+              <p class="text-xs font-medium leading-snug truncate">{{ a.name }} &middot; {{ a.asset_id }}</p>
+              <p class="text-xs text-warning mt-0.5">
+                {% if a.next_maintenance_due %}Due {{ a.next_maintenance_due }}{% else %}{{ a.checkouts_since_maintenance }}/{{ a.maintenance_interval_checkouts }} checkouts{% endif %}
+              </p>
+            </div>
+          </a>
+          {% else %}
+          <div class="text-sm text-base-content/70">
+            Nothing due for maintenance.
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
 
-  <!-- KPI row - 3 columns (2 rows) below 2xl (1536px) rather than a flat 6,
-       since 6 equal columns at the app's supported minimum width (lg, 1024px)
-       and even at a typical 1366/1440px laptop width squeezed every label
-       into an unreadable "BORROWED N...", "TOTAL MEMBE..." truncation. -->
   <div class="shrink-0 grid grid-cols-3 2xl:grid-cols-6 gap-5">
 
     <a href="/assets" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-primary/30 stat-card-glow" style="--stat-glow: var(--color-primary)">
@@ -54,15 +99,6 @@
       </div>
     </a>
 
-    <a href="/transactions?status=overdue" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-error/30 stat-card-glow" style="--stat-glow: var(--color-error)">
-      <div class="min-w-0">
-        <p class="text-xs font-semibold text-base-content/50 tracking-wide truncate">OVERDUE</p>
-        <p class="text-2xl font-bold mt-1 {% if dash_loans_overdue %}text-error{% endif %}">{{ dash_loans_overdue }}</p>
-      </div>
-      <div class="w-10 h-10 rounded-full bg-error/10 flex items-center justify-center shrink-0">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
-      </div>
-    </a>
     {% endif %}
 
     <a href="/members" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-primary/30 stat-card-glow" style="--stat-glow: var(--color-primary)">
@@ -75,19 +111,7 @@
       </div>
     </a>
 
-    {% if staff.role in ["admin", "in_charge"] %}
-    <!-- Admin/in_charge: their actual job queue (review/decide), not just a count
-         to look at. pending_approvals_count covers everyone's requests, not just theirs. -->
-    <a href="/requests" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-warning/30 stat-card-glow" style="--stat-glow: var(--color-warning)">
-      <div class="min-w-0">
-        <p class="text-xs font-semibold text-base-content/50 tracking-wide truncate">PENDING APPROVALS</p>
-        <p class="text-2xl font-bold mt-1 {% if pending_approvals_count %}text-warning{% endif %}">{{ pending_approvals_count }}</p>
-      </div>
-      <div class="w-10 h-10 rounded-full bg-warning/10 flex items-center justify-center shrink-0">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-      </div>
-    </a>
-    {% else %}
+    {% if staff.role == "tool_keeper" %}
     <!-- tool_keeper: can't approve/deny anything, so their own pending_approvals_count
          would just mean "requests I filed" - restricted-member visibility is more useful. -->
     <a href="/members?is_restricted=1" class="bg-base-100 rounded-xl border border-panel p-4 flex items-start justify-between transition-all hover:shadow-md hover:border-warning/30 stat-card-glow" style="--stat-glow: var(--color-warning)">
@@ -103,29 +127,7 @@
 
   </div>
 
-  <!-- Main grid - a fixed row height (h-[40rem], generous but not viewport-locked)
-       so all 3 columns end at the same place instead of drifting to whatever
-       height their own cards happen to add up to. Each column is a flex column
-       that fills that height, with its last/list card set to flex-1 min-h-0 so
-       it (not the row) absorbs any leftover space and scrolls internally if its
-       own content still runs longer. Same idea as the pre-redesign layout, just
-       no longer pinned to 100% of the viewport.
-
-       Each column repeats the row's own h-[40rem] directly (not h-full) -
-       an implicit "auto" grid row track sizes itself from its tallest
-       child's CONTENT-based intrinsic height first, and only then do
-       align-items:stretch children fill that track; a child's own h-full
-       (100%) resolves against that (potentially content-inflated) track,
-       not against the grid container's own explicit height, so it can end
-       up taller than the 640px the container itself is actually clipped
-       to - the three columns' cards visibly ran on past the row below
-       them until this was a literal shared fixed height instead. 640px
-       (not the original 480px) specifically because the third column now
-       stacks FOUR panels (Quick Actions + Due Soon + Maintenance Due +
-       Upcoming Reservations, the latter two added after this height was
-       first picked) - at 480px each flex-1 list panel had barely 100px to
-       work with, reading as cramped/overlapping even with a real gap-4
-       between them. -->
+  <!-- Keep the activity and summary panels aligned at desktop widths. -->
   <div class="grid grid-cols-12 gap-5 h-[40rem]">
 
     <!-- Recent Activity -->
@@ -330,40 +332,6 @@
           {% else %}
           <div class="h-full flex items-center justify-center text-sm text-base-content/50">
             Nothing due soon.
-          </div>
-          {% endfor %}
-          {% endif %}
-        </div>
-      </div>
-
-      <!-- Maintenance Due - proactive schedule (date or usage-interval based),
-           on top of the reactive "Needs Attention" status already visible in
-           the stat cards above. -->
-      <div class="flex-1 min-h-0 bg-base-100 rounded-xl border border-panel p-6 flex flex-col">
-        <div class="flex items-center justify-between shrink-0 mb-2">
-          <h3 class="font-semibold text-sm">Maintenance Due</h3>
-          <a href="/assets?maintenance_due=1" class="text-xs text-primary font-medium hover:underline">View all</a>
-        </div>
-        <div class="flex-1 min-h-0 overflow-y-auto space-y-0.5">
-          {% if not feature_flags.assets %}
-          <div class="h-full flex items-center justify-center text-sm text-base-content/40 text-center px-4">
-            Inventory is currently disabled.
-          </div>
-          {% else %}
-          {% for a in dash_maintenance_due %}
-          <a href="/assets?q={{ a.asset_id }}"
-             class="flex items-start gap-2 py-1.5 px-1 rounded-lg hover:bg-base-200/60 transition-colors">
-            <span class="w-1.5 h-1.5 rounded-full mt-1.5 shrink-0 bg-warning"></span>
-            <div class="min-w-0 flex-1">
-              <p class="text-xs font-medium leading-snug truncate">{{ a.name }} &middot; {{ a.asset_id }}</p>
-              <p class="text-xs text-warning mt-0.5">
-                {% if a.next_maintenance_due %}Due {{ a.next_maintenance_due }}{% else %}{{ a.checkouts_since_maintenance }}/{{ a.maintenance_interval_checkouts }} checkouts{% endif %}
-              </p>
-            </div>
-          </a>
-          {% else %}
-          <div class="h-full flex items-center justify-center text-sm text-base-content/50">
-            Nothing due for maintenance.
           </div>
           {% endfor %}
           {% endif %}
