@@ -3078,6 +3078,8 @@ window.Checkout = (function () {
       s.memberBarcode = null;
       s.pendingAssetCode = null;
       s.reviewMessage = '';
+      s.cartAssetCodes?.clear();
+      fieldOf(clientId, 'available-assets-panel')?.classList.add('hidden');
       fieldOf(clientId, 'pending-verify-hint')?.classList.add('hidden');
       renderScanMatch(fieldOf(clientId, 'scan-match'), null);
       fieldOf(clientId, 'cart-list').innerHTML = '';
