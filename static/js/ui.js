@@ -1371,65 +1371,70 @@ document.body.addEventListener('htmx:afterSwap', function (evt) {
   clearInputAfterError(evt.detail.elt);
 });
 
-function updateNotificationPref(field, checked) {
-  const toggleIds = {
-    notify_due_soon: 'notify-due-soon-toggle',
-    notify_overdue: 'notify-overdue-toggle',
-    notify_requests: 'notify-requests-toggle',
+async function saveAccountPreference(input, field, value) {
+  const row = input.closest('[data-account-preference]');
+  const status = row.querySelector('[data-preference-status]');
+  const retry = row.querySelector('[data-preference-retry]');
+  const toggle = input.type === 'checkbox';
+  const previous = toggle ? input.defaultChecked : input.defaultValue;
+  const hadFocus = document.activeElement === input || document.activeElement === retry;
+  const apply = (next) => {
+    if (toggle) input.checked = next;
+    else input.value = next;
   };
-  const toggleEl = document.getElementById(toggleIds[field]);
 
-  fetch('/api/v1/staff/notification-prefs', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
-    },
-    body: JSON.stringify({ [field]: checked }),
-  }).then((res) => {
-    if (res.status === 401) {
-      showSessionTimeoutModal();
-    } else if (!res.ok) {
-      // revert the toggle - the save didn't take
-      if (toggleEl) toggleEl.checked = !checked;
-      showToast("Couldn't save that preference", 'error');
+  apply(value);
+  input.disabled = true;
+  retry.classList.add('hidden');
+  status.textContent = 'Saving…';
+  status.classList.remove('text-error');
+  try {
+    const res = await fetch('/api/v1/staff/notification-prefs', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
+      },
+      body: JSON.stringify({ [field]: value }),
+    });
+    if (res.status === 401) showSessionTimeoutModal();
+    if (!res.ok) throw new Error('Preference save failed');
+
+    if (toggle) {
+      input.defaultChecked = value;
+    } else {
+      input.defaultValue = value;
+      window.APP_CONFIG.toastDurationMs = value * 1000;
     }
-  }).catch(() => {
-    if (toggleEl) toggleEl.checked = !checked;
-    showToast("Couldn't save that preference", 'error');
-  });
+    status.textContent = 'Saved';
+  } catch {
+    apply(previous);
+    status.textContent = 'Couldn’t save this change.';
+    status.classList.add('text-error');
+    retry.onclick = () => saveAccountPreference(input, field, value);
+    retry.classList.remove('hidden');
+  } finally {
+    input.disabled = false;
+    if (hadFocus && document.activeElement === document.body && input.closest('dialog')?.open) {
+      input.focus({ preventScroll: true });
+    }
+  }
 }
 
-// Same shape as updateNotificationPref above, for the toast-duration
-// number input - note the newly-saved duration only takes effect for
-// toasts shown *after* a reload (TOAST_DEFAULT_DURATION_MS/
-// TOAST_ACTION_DURATION_MS below are computed once at page-render time),
-// not the confirmation toast this very call triggers.
-function updateToastDuration(value) {
-  const seconds = parseInt(value, 10);
-  if (isNaN(seconds) || seconds < 2 || seconds > 15) {
-    showToast('Toast duration must be between 2 and 15 seconds', 'error');
+function updateNotificationPref(input) {
+  saveAccountPreference(input, input.name, input.checked);
+}
+
+function updateToastDuration(input) {
+  const seconds = input.valueAsNumber;
+  if (!Number.isInteger(seconds) || seconds < 2 || seconds > 15) {
+    input.value = input.defaultValue;
+    const status = input.closest('[data-account-preference]').querySelector('[data-preference-status]');
+    status.textContent = 'Enter a duration from 2 to 15 seconds.';
+    status.classList.add('text-error');
     return;
   }
-
-  fetch('/api/v1/staff/notification-prefs', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content,
-    },
-    body: JSON.stringify({ toast_duration_seconds: seconds }),
-  }).then((res) => {
-    if (res.status === 401) {
-      showSessionTimeoutModal();
-    } else if (!res.ok) {
-      showToast("Couldn't save that preference", 'error');
-    } else {
-      showToast('Toast duration saved - applies after your next page load', 'success');
-    }
-  }).catch(() => {
-    showToast("Couldn't save that preference", 'error');
-  });
+  saveAccountPreference(input, 'toast_duration_seconds', seconds);
 }
 
 function setNotifTab(tab) {
@@ -1469,15 +1474,6 @@ const THEME_MODE_ATTRS = {
   light: { theme: 'tesda', sidebar: 'light' },
   dark: { theme: 'tesda-dark', sidebar: 'dark' },
 };
-const THEME_MODE_LABELS = { mixed: 'Mixed Mode', light: 'Light Mode', dark: 'Dark Mode' };
-const THEME_MODE_ICONS = {
-  // Contrast glyph (half-filled circle) - distinct from the plain sun/moon
-  // below, reads as "part light, part dark" at a glance.
-  mixed: '<svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 000 20z" fill="currentColor" stroke="none"/></svg>',
-  light: '<svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
-  dark: '<svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>',
-};
-
 const STAFF_KEY = window.APP_CONFIG.staffKey;
 
 function currentThemeMode() {
@@ -1528,162 +1524,46 @@ function applyThemeMode(mode) {
   document.documentElement.setAttribute('data-sidebar', attrs.sidebar);
 }
 
-function syncThemeModeLabel() {
-  const label = document.getElementById('theme-mode-label');
-  if (label) label.textContent = THEME_MODE_LABELS[THEME_MODE];
-  const icon = document.getElementById('theme-mode-icon');
-  if (icon) icon.innerHTML = THEME_MODE_ICONS[THEME_MODE];
-  document.querySelectorAll('.theme-mode-option').forEach(function (opt) {
-    const check = opt.querySelector('.theme-mode-check');
-    if (check) check.classList.toggle('hidden', opt.dataset.mode !== THEME_MODE);
+function syncThemeModeOptions() {
+  document.querySelectorAll('.theme-mode-option').forEach((option) => {
+    option.setAttribute('aria-pressed', String(option.dataset.mode === THEME_MODE));
   });
 }
-syncThemeModeLabel();
-
-// List-and-click picker, shared by Theme mode and Notification style
-// below: a click opens the option list as a floating panel, a click on
-// an option selects it directly and closes the panel again.
-//
-// The panel is relocated to a direct child of <body> the first time it
-// opens and positioned with `position: fixed` from its toggle button's
-// own getBoundingClientRect() - same technique the shared #app-tooltip
-// bubble elsewhere in this file already uses. This isn't just "floating
-// instead of inline" for its own sake: an earlier version kept the panel
-// in place with plain `position: absolute` (containing block = an
-// intermediate `position: relative` wrapper, exactly as intended), and
-// that was *still* enough to grow #display-accessibility-modal's
-// `.modal-box` own auto height while the panel was open, because
-// modal-box has `overflow-y: auto` and Chromium factors an
-// absolutely-positioned descendant's extent into that box's auto-height
-// even when its containing block is a nearer ancestor. Moving the panel
-// fully outside the scrolling box sidesteps that instead of fighting it.
-const INLINE_DROPDOWN_TOGGLE_BTN = {
-  'theme-mode-menu': 'theme-mode-toggle-btn',
-  'toast-style-menu': 'toast-style-toggle-btn',
-};
-
-function toggleInlineDropdown(menuId, chevronId) {
-  const menu = document.getElementById(menuId);
-  if (!menu) return;
-  const opening = menu.classList.contains('hidden');
-
-  // Only one of these floating panels open at a time - opening one
-  // closes any other that's already open, same as a native <select>.
-  document.querySelectorAll('.inline-dropdown-menu').forEach(function (m) {
-    if (m === menu) return;
-    m.classList.add('hidden');
-    const otherBtnId = INLINE_DROPDOWN_TOGGLE_BTN[m.id];
-    const otherChevron = otherBtnId && document.getElementById(otherBtnId)?.querySelector('svg[id$="-chevron"]');
-    if (otherChevron) otherChevron.style.transform = '';
-  });
-
-  if (opening) {
-    const btn = document.getElementById(INLINE_DROPDOWN_TOGGLE_BTN[menuId]);
-    if (btn) {
-      // Appended to the enclosing <dialog>, not document.body: a native
-      // <dialog> opened via showModal() is promoted to the browser's top
-      // layer and always paints above ordinary page content regardless of
-      // z-index (same quirk noted for #checkout-modal-container above). A
-      // plain document.body child falls outside that top layer, so it was
-      // rendering *behind* this modal instead of above it. Keeping the
-      // panel inside the dialog preserves that top-layer promotion while
-      // still escaping .modal-box's overflow (the original reason it's
-      // relocated at all - see the comment above this function).
-      (btn.closest('dialog') || document.body).appendChild(menu);
-      const rect = btn.getBoundingClientRect();
-      menu.style.position = 'fixed';
-      menu.style.top = (rect.bottom + 4) + 'px';
-      menu.style.left = rect.left + 'px';
-      menu.style.width = rect.width + 'px';
-    }
-  }
-
-  menu.classList.toggle('hidden', !opening);
-  const chevron = chevronId ? document.getElementById(chevronId) : null;
-  if (chevron) chevron.style.transform = opening ? 'rotate(180deg)' : '';
-}
-
-// Closes any open floating dropdown panel on an outside click - same
-// "click away to dismiss" behavior a native <select> gets for free.
-// Once relocated to <body>, a panel is no longer near its toggle button
-// in the DOM, so "outside" is checked against the button directly
-// (tracked via INLINE_DROPDOWN_TOGGLE_BTN) rather than a shared wrapper.
-document.addEventListener('click', function (e) {
-  document.querySelectorAll('.inline-dropdown-menu:not(.hidden)').forEach(function (menu) {
-    if (menu.contains(e.target)) return;
-    const btn = document.getElementById(INLINE_DROPDOWN_TOGGLE_BTN[menu.id]);
-    if (btn && btn.contains(e.target)) return;
-    menu.classList.add('hidden');
-    const chevron = btn?.querySelector('svg[id$="-chevron"]');
-    if (chevron) chevron.style.transform = '';
-  });
-});
+syncThemeModeOptions();
 
 function setThemeMode(mode) {
-  if (!THEME_MODE_ATTRS[mode]) return;
+  if (!THEME_MODES.includes(mode)) return;
   THEME_MODE = mode;
-  applyThemeMode(THEME_MODE);
+  applyThemeMode(mode);
   try {
-    localStorage.setItem('app-theme:' + STAFF_KEY, THEME_MODE);
+    localStorage.setItem('app-theme:' + STAFF_KEY, mode);
   } catch (e) {}
-  syncThemeModeLabel();
-  toggleInlineDropdown('theme-mode-menu', 'theme-mode-chevron');
-  showToast(`Theme mode set to ${THEME_MODE_LABELS[THEME_MODE]}`, 'success');
+  syncThemeModeOptions();
 }
 
 const TOAST_STYLES = ['light', 'inverted', 'md3'];
-const TOAST_STYLE_LABELS = { light: 'Light Mode', inverted: 'Dark Mode', md3: 'Material Design' };
-const TOAST_STYLE_ICONS = {
-  light: '<svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>',
-  inverted: '<svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg>',
-  md3: '<svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c-5.5 0-10-4.5-10-10S6.5 2 12 2s10 4 10 9a3.5 3.5 0 01-3.5 3.5h-1.8a2 2 0 00-1 3.7A2 2 0 0114 22z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1" fill="currentColor" stroke="none"/></svg>',
-};
-
-// Material Design is the app-wide default toast style, same per-account
-// override rule as THEME_MODE above (keyed by username, never leaks
-// between accounts on a shared browser).
 let TOAST_STYLE = 'md3';
 try {
   const saved = localStorage.getItem('toast-style:' + STAFF_KEY);
   if (TOAST_STYLES.includes(saved)) TOAST_STYLE = saved;
 } catch (e) {}
 
-function syncToastStyleLabel() {
-  const label = document.getElementById('toast-style-label');
-  if (label) label.textContent = TOAST_STYLE_LABELS[TOAST_STYLE];
-  const icon = document.getElementById('toast-style-icon');
-  if (icon) icon.innerHTML = TOAST_STYLE_ICONS[TOAST_STYLE];
-  document.querySelectorAll('.toast-style-option').forEach(function (opt) {
-    const check = opt.querySelector('.toast-style-check');
-    if (check) check.classList.toggle('hidden', opt.dataset.style !== TOAST_STYLE);
-  });
-}
-syncToastStyleLabel();
+const toastStyleSelect = document.getElementById('toast-style-select');
+if (toastStyleSelect) toastStyleSelect.value = TOAST_STYLE;
 
-// List-and-click, same as Theme mode above - replaces the old
-// cycle-through-on-click toggle (see toggleInlineDropdown's comment).
 function setToastStyle(style) {
   if (!TOAST_STYLES.includes(style)) return;
   TOAST_STYLE = style;
   try {
-    localStorage.setItem('toast-style:' + STAFF_KEY, TOAST_STYLE);
+    localStorage.setItem('toast-style:' + STAFF_KEY, style);
   } catch (e) {}
-  syncToastStyleLabel();
-  toggleInlineDropdown('toast-style-menu', 'toast-style-chevron');
-  showToast(`Notification style set to ${TOAST_STYLE_LABELS[TOAST_STYLE]}`, 'success');
 }
 
-// Per-staff preference (staff.toast_duration_seconds, migrations/0038,
-// routes/staff.py's update_own_notification_prefs, the Settings &
-// privacy modal above) - "if staff else" rather than "staff.toast_...
-// or 4" since this script runs outside the Jinja "staff is truthy" guard
-// further up the page (e.g. an anonymous /login render), and unlike a
-// plain "or" expression, Jinja's inline if/else never evaluates the
-// untaken branch, so staff.toast_duration_seconds is never touched when
-// staff itself is undefined. The action-toast bonus stays a flat +2s on
-// top, same gap as the old hardcoded 4000/6000 pair.
-const TOAST_DEFAULT_DURATION_MS = window.APP_CONFIG.toastDurationMs;
-const TOAST_ACTION_DURATION_MS = TOAST_DEFAULT_DURATION_MS + 2000;
+function previewAccountToast() {
+  const container = document.getElementById('account-toast-preview');
+  container.replaceChildren();
+  showToast('Sample notification', 'success', null, null, 'This uses your current style and duration.', container);
+}
 
 const SESSION_TIMEOUT_REDIRECT_SECONDS = 3;
 
@@ -1914,8 +1794,7 @@ function flashHighlight(el, ms) {
   }, ms || 1500);
 }
 
-function showToast(message, type, action, duration, description) {
-  const container = document.getElementById('toast-container');
+function showToast(message, type, action, duration, description, container = document.getElementById('toast-container')) {
   if (!container || !message) return;
 
   if (TOAST_STYLE === 'md3') {
@@ -2023,7 +1902,7 @@ function showToast(message, type, action, duration, description) {
     toast.classList.remove('opacity-0', 'translate-x-6');
   });
 
-  const effectiveDuration = duration || (action ? TOAST_ACTION_DURATION_MS : TOAST_DEFAULT_DURATION_MS);
+  const effectiveDuration = duration || (window.APP_CONFIG.toastDurationMs + (action ? 2000 : 0));
   let remainingMs = effectiveDuration;
 
   function runCountdown(ms) {
@@ -2131,7 +2010,7 @@ function renderMd3Toast(container, message, type, action, duration, description)
     toast.classList.remove('opacity-0', 'translate-y-2');
   });
 
-  const effectiveDuration = duration || (hasAction ? TOAST_ACTION_DURATION_MS : TOAST_DEFAULT_DURATION_MS);
+  const effectiveDuration = duration || (window.APP_CONFIG.toastDurationMs + (hasAction ? 2000 : 0));
   let remainingMs = effectiveDuration;
   let pauseStart = Date.now();
   dismissTimer = setTimeout(dismiss, remainingMs);
@@ -3272,6 +3151,65 @@ document.getElementById('checkout-close-confirm-modal')?.addEventListener('close
   Checkout.cancelCloseConfirm();
 });
 
+const accountMenu = document.getElementById('account-menu');
+const accountMenuTrigger = document.getElementById('account-menu-trigger');
+
+if (accountMenu && accountMenuTrigger) {
+  accountMenu.addEventListener('click', function (e) {
+    const panel = e.target.closest('[data-account-panel]');
+    if (!panel) return;
+    accountMenu.open = false;
+    accountMenuTrigger.focus({ preventScroll: true });
+    if (panel.dataset.accountPanel === 'keyboard-shortcuts-modal') {
+      openKeyboardShortcuts();
+    } else {
+      document.getElementById(panel.dataset.accountPanel)?.showModal();
+    }
+  });
+  accountMenu.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !accountMenu.open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    accountMenu.open = false;
+    accountMenuTrigger.focus({ preventScroll: true });
+  });
+  function dismissAccountMenu(e) {
+    if (accountMenu.open && !accountMenu.contains(e.target)) accountMenu.open = false;
+  }
+  document.addEventListener('click', dismissAccountMenu);
+  document.addEventListener('focusin', dismissAccountMenu);
+}
+
+const shortcutCategories = [...document.querySelectorAll('#shortcuts-grid .shortcut-category')];
+const shortcutCategoryByPath = {
+  '/': 'dashboard',
+  '/assets': 'inventory',
+  '/members': 'members',
+  '/transactions': 'borrow & return',
+  '/requests': 'approvals',
+  '/notifications': 'notifications',
+  '/reports': 'reports',
+  '/staff': 'staff',
+  '/monitoring': 'monitoring',
+  '/reservations': 'reservations',
+  '/system': 'system',
+  '/barcodes': 'barcode labels',
+  '/feedback': 'feedback & bug reports',
+  '/audit-log': 'activity log',
+};
+
+function openKeyboardShortcuts() {
+  const modal = document.getElementById('keyboard-shortcuts-modal');
+  if (!modal || modal.open) return;
+  const grid = document.getElementById('shortcuts-grid');
+  const category = shortcutCategoryByPath[window.location.pathname];
+  const current = shortcutCategories.find((item) => item.dataset.categoryName === category);
+  grid.append(...shortcutCategories);
+  if (current) grid.prepend(current);
+  grid.scrollTop = 0;
+  modal.showModal();
+}
+
 // "?" opens Keyboard shortcuts from anywhere - skipped while typing in a
 // field (an input/textarea/contenteditable, or anything already inside an
 // open modal) so it doesn't hijack a literal "?" character someone's
@@ -3287,7 +3225,7 @@ document.addEventListener('keydown', function (e) {
   if (e.target.closest('dialog[open]')) return;
 
   e.preventDefault();
-  document.getElementById('keyboard-shortcuts-modal')?.showModal();
+  openKeyboardShortcuts();
 });
 
 document.addEventListener('keydown', function (e) {

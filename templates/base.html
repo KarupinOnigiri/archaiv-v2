@@ -216,7 +216,7 @@
      to recompute (or visibly jump) when toggling. Confirmed live via
      getBoundingClientRect() on a nav link's icon vs #sidebar-avatar,
      collapsed and expanded. */
-  #sidebar-account label {
+  #account-menu-trigger {
     padding-left: 0.5rem;
     padding-right: 0.5rem;
   }
@@ -239,7 +239,7 @@
      "usually close" for short names. 3.5rem comfortably covers avatar
      (1.75rem) + padding (1.25rem top+bottom) + a 2-line name at this
      span's font-size, with a little headroom to spare. */
-  #sidebar-account label {
+  #account-menu-trigger {
     min-height: 3.5rem;
   }
   #sidebar-header,
@@ -961,28 +961,28 @@
       {% if staff %}
       <!-- ACCOUNT (bottom of sidebar) -->
       <div id="sidebar-account" class="shrink-0 p-3">
-        <div class="dropdown dropdown-top w-full">
-          <label tabindex="0" data-tooltip="{{ staff_full_name }}" data-tooltip-rail class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-base-200 cursor-pointer">
-            <div id="sidebar-avatar" class="bg-primary text-primary-content rounded-full w-7 h-7 flex items-center justify-center shrink-0 overflow-hidden">
+        <details id="account-menu" class="dropdown dropdown-top w-full">
+          <summary id="account-menu-trigger" aria-label="Account menu for {{ staff_full_name }}" data-tooltip="{{ staff_full_name }}" data-tooltip-rail class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-base-200 cursor-pointer list-none">
+            <span id="sidebar-avatar" class="bg-primary text-primary-content rounded-full w-7 h-7 flex items-center justify-center shrink-0 overflow-hidden">
               {% if staff.photo_path %}
               <img src="{{ url_for('static', filename=staff.photo_path) }}" alt="" class="w-full h-full object-cover">
               {% else %}
               <span class="text-sm font-semibold">{{ staff.username[0] | upper }}</span>
               {% endif %}
-            </div>
+            </span>
             <span class="sidebar-label min-w-0 flex-1 text-left overflow-hidden">
-              <!-- Shows the full name on hover if line-clamp-2 truncates it - same styled bubble as the rest of the sidebar, not a native title= tooltip. -->
-              <span class="block text-[13px] font-medium text-base-content leading-tight line-clamp-2" data-tooltip="{{ staff_full_name }}">{{ staff_full_name }}</span>
+              <span class="block text-[13px] font-semibold text-base-content leading-tight truncate">{{ staff_full_name }}</span>
+              <span class="block text-xs text-base-content/70 capitalize mt-0.5">{{ staff.role.replace('_', ' ') }}</span>
             </span>
             <svg xmlns="http://www.w3.org/2000/svg" class="sidebar-label w-5 h-5 text-base-content/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15l5 5 5-5"/><path d="M7 9l5-5 5 5"/></svg>
-          </label>
+          </summary>
 
-          <div tabindex="0" class="dropdown-content bg-base-100 rounded-2xl shadow-lg border border-base-300 fixed left-3 bottom-[76px] w-[300px] z-50 p-2">
+          <div class="dropdown-content bg-base-100 rounded-2xl shadow-lg border border-base-300 fixed left-3 bottom-[76px] w-[300px] max-h-[calc(100dvh-6rem)] overflow-y-auto z-50 p-2">
 
             <!-- Profile card -->
-            <button type="button" onclick="document.getElementById('my-account-modal').showModal()"
+            <button type="button" data-account-panel="my-account-modal"
                     class="w-full flex items-center gap-3 px-2.5 py-2.5 rounded-xl hover:bg-base-200 text-left transition-colors">
-              <div id="dropdown-avatar" class="bg-primary text-primary-content rounded-full w-14 h-14 flex items-center justify-center shrink-0 overflow-hidden">
+              <div id="dropdown-avatar" class="bg-primary text-primary-content rounded-full w-10 h-10 flex items-center justify-center shrink-0 overflow-hidden">
                 {% if staff.photo_path %}
                 <img src="{{ url_for('static', filename=staff.photo_path) }}" alt="" class="w-full h-full object-cover">
                 {% else %}
@@ -991,44 +991,22 @@
               </div>
               <div class="min-w-0 flex-1">
                 <p class="text-base font-semibold text-base-content leading-tight truncate">{{ staff_full_name }}</p>
-                <p class="text-xs text-base-content/50 mt-0.5">See your profile</p>
+                <p class="text-xs text-base-content/70 mt-0.5"><span class="capitalize">{{ staff.role.replace('_', ' ') }}</span> · My profile</p>
               </div>
             </button>
 
             <div class="border-t border-base-200 my-2"></div>
 
-            <!-- Feature rows -->
             <div class="space-y-0.5">
-              <button type="button" onclick="document.getElementById('settings-privacy-modal').showModal()"
+              <button type="button" data-account-panel="settings-privacy-modal"
                       class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
                 <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.6 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.6a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"/><path d="M10 21a2 2 0 0 0 4 0"/></svg>
                 </span>
-                <span class="flex-1 text-sm font-medium text-base-content">Settings &amp; privacy</span>
+                <span class="flex-1 text-sm font-medium text-base-content">Notifications</span>
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
-
-              <!-- No tooltip - "Help" is already a visible label right next to the icon, same as every other row in this dropdown. -->
-              <button type="button" onclick="document.getElementById('help-support-modal').showModal()"
-                      class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
-                <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-                </span>
-                <span class="flex-1 text-sm font-medium text-base-content">Help</span>
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <!-- Its own row/modal, not buried in the Help & support FAQ - "?" opens it directly too. -->
-              <button type="button" onclick="document.getElementById('keyboard-shortcuts-modal').showModal()"
-                      class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
-                <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-                </span>
-                <span class="flex-1 text-sm font-medium text-base-content">Keyboard shortcuts</span>
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
-              </button>
-
-              <button type="button" onclick="document.getElementById('display-accessibility-modal').showModal()"
+              <button type="button" data-account-panel="display-accessibility-modal"
                       class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
                 <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -1036,8 +1014,28 @@
                 <span class="flex-1 text-sm font-medium text-base-content">Display &amp; accessibility</span>
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
               </button>
+            </div>
 
-              <button type="button" onclick="document.getElementById('give-feedback-modal').showModal()"
+            <div class="border-t border-base-200 my-2"></div>
+
+            <div class="space-y-0.5">
+              <button type="button" data-account-panel="help-support-modal"
+                      class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
+                <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 015.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                </span>
+                <span class="flex-1 text-sm font-medium text-base-content">Help</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <button type="button" data-account-panel="keyboard-shortcuts-modal"
+                      class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
+                <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                </span>
+                <span class="flex-1 text-sm font-medium text-base-content">Keyboard shortcuts</span>
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/30 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+              <button type="button" data-account-panel="give-feedback-modal"
                       class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
                 <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
                   <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
@@ -1048,7 +1046,7 @@
 
             <div class="border-t border-base-200 my-2"></div>
 
-            <button type="button" onclick="document.getElementById('logout-confirm-modal').showModal()"
+            <button type="button" data-account-panel="logout-confirm-modal"
                     class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
               <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px] text-base-content/70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 01-2-2V5a2 2 0 012-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -1057,7 +1055,7 @@
             </button>
 
           </div>
-        </div>
+        </details>
       </div>
       {% endif %}
     </aside>
@@ -1298,15 +1296,18 @@
       </dialog>
 
       <!-- My Account modal -->
-      <dialog id="my-account-modal" class="modal">
+      {% macro account_panel_header(title_id, title) %}
+      <div class="flex items-start justify-between gap-3 mb-4">
+        <h3 id="{{ title_id }}" class="font-bold text-lg">{{ title }}</h3>
+        <form method="dialog">
+          <button class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200"
+                  aria-label="Close (Esc)">ESC</button>
+        </form>
+      </div>
+      {% endmacro %}
+      <dialog id="my-account-modal" class="modal" aria-labelledby="account-profile-title">
         <div class="modal-box max-w-md relative">
-          <!-- Absolutely positioned - this modal has no title/header row
-               to share with (goes straight into the avatar), unlike most
-               others. -->
-          <form method="dialog" class="absolute top-4 right-4">
-            <button class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all"
-                    aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
-          </form>
+          {{ account_panel_header('account-profile-title', 'My profile') }}
 
           <div class="flex items-center gap-3">
             <div class="relative shrink-0">
@@ -1315,7 +1316,7 @@
                    ondragleave="this.classList.remove('ring-2', 'ring-primary')"
                    ondrop="handleAvatarDrop(event)"
                    data-tooltip="{% if staff.photo_path %}View photo - {% endif %}drop or paste an image to replace it"
-                   class="bg-primary text-primary-content rounded-full w-[84px] h-[84px] flex items-center justify-center overflow-hidden transition-opacity {% if staff.photo_path %}cursor-pointer hover:opacity-90{% else %}cursor-default{% endif %}">
+                   class="bg-primary text-primary-content rounded-full size-16 flex items-center justify-center overflow-hidden {% if staff.photo_path %}cursor-pointer hover:opacity-90{% else %}cursor-default{% endif %}">
                 {% if staff.photo_path %}
                 <img src="{{ url_for('static', filename=staff.photo_path) }}" alt="" class="w-full h-full object-cover">
                 {% else %}
@@ -1330,7 +1331,10 @@
                      class="hidden" onchange="handleProfilePhotoSelect(event)">
             </div>
             <div class="min-w-0">
-              <h3 class="text-lg font-bold truncate">{{ staff_full_name }}</h3>
+              <h4 class="text-base font-semibold leading-tight break-words">{{ staff_full_name }}</h4>
+              <p class="text-sm text-base-content/75 capitalize mt-1">
+                {{ staff.role.replace("_", " ") }}{% if staff_department_name %} · {{ staff_department_name }}{% endif %}
+              </p>
               <div class="flex items-center gap-1 -ml-1.5">
                 <p class="text-sm text-base-content/50 truncate">@{{ staff.username }}</p>
                 <button type="button" onclick="copyUsername()" data-tooltip="Copy username"
@@ -1344,55 +1348,47 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-4 mt-5 text-sm">
+          <section class="mt-5 border-t border-base-200 pt-4" aria-labelledby="account-details-title">
+            <h4 id="account-details-title" class="text-sm font-semibold mb-3">Account details</h4>
+            <dl class="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">ROLE</p>
-              <span class="badge badge-primary badge-sm capitalize mt-1">{{ staff.role.replace("_", " ") }}</span>
-            </div>
-            <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">BARCODE ID</p>
-              <!-- members.barcode_id, dili staff.staff_code - kini ra ang
-                   tinuod nga barcode nga pwede i-scan (login, checkout member
-                   lookup), gikan sa naka-link nga members row. -->
-              <p class="mt-0.5 font-mono">{{ staff_barcode_id or "-" }}</p>
+              <dt class="text-xs text-base-content/70">Barcode ID</dt>
+              <dd class="mt-0.5 font-mono break-all">{{ staff_barcode_id or "—" }}</dd>
             </div>
             {% if staff_member_type %}
             <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">TYPE</p>
-              <span class="badge badge-ghost badge-sm capitalize mt-1">{{ staff_member_type }}</span>
+              <dt class="text-xs text-base-content/70">Type</dt>
+              <dd class="capitalize mt-0.5">{{ staff_member_type }}</dd>
             </div>
             {% endif %}
-            <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">DEPARTMENT</p>
-              <p class="mt-0.5">{{ staff_department_name or "-" }}</p>
-            </div>
             {% if staff_batch %}
             <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">BATCH</p>
-              <p class="mt-0.5">{{ staff_batch }}</p>
+              <dt class="text-xs text-base-content/70">Batch</dt>
+              <dd class="mt-0.5">{{ staff_batch }}</dd>
             </div>
             {% endif %}
             <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">ACCOUNT STATUS</p>
-              <p class="mt-0.5">
+              <dt class="text-xs text-base-content/70">Account status</dt>
+              <dd class="mt-0.5">
                 {% if staff.created_at is defined and staff.created_at %}
                   Active since {{ staff.created_at | format_date('%b %d, %Y') }}
                 {% else %}
                   -
                 {% endif %}
-              </p>
+              </dd>
             </div>
             <div>
-              <p class="text-xs font-semibold text-base-content/50 tracking-wide">LAST SIGNED IN</p>
-              <p class="mt-0.5">
+              <dt class="text-xs text-base-content/70">Last signed in</dt>
+              <dd class="mt-0.5">
                 {% if staff.last_login is defined and staff.last_login %}
                   {{ staff.last_login.strftime('%b %d, %Y %I:%M %p') }}
                 {% else %}
                   This session
                 {% endif %}
-              </p>
+              </dd>
             </div>
-          </div>
+            </dl>
+          </section>
 
           <div class="border-t border-base-200 my-5"></div>
 
@@ -1413,8 +1409,8 @@
             </div>
           </div>
 
-          <div class="border-t border-base-200 my-3"></div>
-
+          <section class="border-t border-base-200 mt-4 pt-4" aria-labelledby="account-security-title">
+          <h4 id="account-security-title" class="text-sm font-semibold mb-3">Sign-in &amp; security</h4>
           <div class="flex items-center justify-between gap-3">
             <div>
               <p class="text-sm font-semibold text-base-content">Password</p>
@@ -1426,25 +1422,16 @@
             </button>
           </div>
 
-          <!-- The RFID + PIN login row that used to sit here (with its own
-               change-rfid-pin-modal) was removed entirely, not just hidden -
-               its login route (routes/auth.py:login_rfid) is gone too now,
-               so there was nothing left to "reactivate later" anymore.
-               Barcode + PIN below is the one live quick-login method. -->
-          <!-- Barcode + PIN login - opt-in, all staff roles. Off by default;
-               enabling sets a PIN in the same step. -->
           <div class="border-t border-base-200 my-3"></div>
 
-          <div class="flex items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p class="text-sm font-semibold text-base-content">Barcode + PIN login</p>
-              <p class="text-xs text-base-content/50 mt-0.5">
-                {% if staff and staff.barcode_pin_enabled %}
-                  Enabled - scan your barcode at login, then enter your PIN.
-                {% else %}
-                  Off by default. Sign in with a barcode scan and a PIN instead of your username.
-                {% endif %}
+              <p class="text-sm font-medium">Barcode + PIN sign-in
+                <span class="badge badge-sm ml-1 {{ 'badge-success' if staff.barcode_pin_enabled else 'badge-ghost' }}">
+                  {{ 'On' if staff.barcode_pin_enabled else 'Off' }}
+                </span>
               </p>
+              <p class="text-xs text-base-content/70 mt-1">Scan your barcode, then enter your PIN to sign in.</p>
             </div>
             <div class="flex items-center gap-1 shrink-0">
               {% if staff and staff.barcode_pin_enabled %}
@@ -1467,6 +1454,7 @@
               {% endif %}
             </div>
           </div>
+          </section>
 
           <div class="modal-action">
             <form method="dialog">
@@ -1707,172 +1695,91 @@
       </dialog>
 
       <!-- Display & accessibility modal -->
-      <dialog id="display-accessibility-modal" class="modal">
-        <div class="modal-box max-w-sm">
-          <div class="flex justify-between items-start">
-            <h3 class="font-bold text-lg mb-1">Display &amp; accessibility</h3>
-            <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
-                    onclick="document.getElementById('display-accessibility-modal').close()"
-                    aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
-          </div>
-          <p class="text-xs text-base-content/50 mb-4">These preferences are saved to this account and this browser.</p>
+      {% macro account_preference_status() %}
+      <div class="flex items-center gap-2 min-h-4 mt-1 text-xs">
+        <span data-preference-status role="status" class="text-base-content/70"></span>
+        <button type="button" data-preference-retry class="hidden link link-primary font-semibold">Retry</button>
+      </div>
+      {% endmacro %}
+      <dialog id="display-accessibility-modal" class="modal" aria-labelledby="display-accessibility-title">
+        <div class="modal-box max-w-md">
+          {{ account_panel_header('display-accessibility-title', 'Display & accessibility') }}
 
-          <div class="space-y-0.5">
-            <!-- toggleInlineDropdown() moves each panel to a fixed-position child of <body> on first open (same trick as #app-tooltip) - keeping it absolute in place still grew the modal-box's scroll height. -->
-            <button type="button" id="theme-mode-toggle-btn" onclick="toggleInlineDropdown('theme-mode-menu', 'theme-mode-chevron')"
-                    class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
-              <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
-                <span id="theme-mode-icon" class="w-[18px] h-[18px] text-base-content/70">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 000 20z" fill="currentColor" stroke="none"/></svg>
-                </span>
-              </span>
-              <span class="flex-1 text-sm font-medium text-base-content">Theme mode</span>
-              <span id="theme-mode-label" class="text-xs text-base-content/50">Mixed Mode</span>
-              <svg id="theme-mode-chevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/40 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div id="theme-mode-menu" class="inline-dropdown-menu hidden z-[10000] bg-base-100 border border-base-300 rounded-xl shadow-lg p-1 space-y-0.5">
-              <button type="button" class="theme-mode-option w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200 text-left transition-colors" data-mode="mixed" onclick="setThemeMode('mixed')">
-                <span class="w-4 h-4 text-base-content/70 shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 2a10 10 0 000 20z" fill="currentColor" stroke="none"/></svg></span>
-                <span class="flex-1 text-sm text-base-content">Mixed Mode</span>
-                <svg class="theme-mode-check w-4 h-4 text-primary hidden shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
+          <fieldset>
+            <legend class="text-sm font-semibold">Theme</legend>
+            <p class="text-xs text-base-content/70 mb-2">Saved in this browser.</p>
+            <div class="grid grid-cols-3 gap-2">
+              {% for mode, label in [('mixed', 'Mixed'), ('light', 'Light'), ('dark', 'Dark')] %}
+              <button type="button" data-mode="{{ mode }}" aria-pressed="false"
+                      class="theme-mode-option rounded-lg border border-panel p-2 text-sm font-medium hover:bg-base-200"
+                      onclick="setThemeMode('{{ mode }}')">
+                <span class="account-theme-preview mb-1.5" data-mode="{{ mode }}" aria-hidden="true"></span>
+                {{ label }}
               </button>
-              <button type="button" class="theme-mode-option w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200 text-left transition-colors" data-mode="light" onclick="setThemeMode('light')">
-                <span class="w-4 h-4 text-base-content/70 shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span>
-                <span class="flex-1 text-sm text-base-content">Light Mode</span>
-                <svg class="theme-mode-check w-4 h-4 text-primary hidden shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </button>
-              <button type="button" class="theme-mode-option w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200 text-left transition-colors" data-mode="dark" onclick="setThemeMode('dark')">
-                <span class="w-4 h-4 text-base-content/70 shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
-                <span class="flex-1 text-sm text-base-content">Dark Mode</span>
-                <svg class="theme-mode-check w-4 h-4 text-primary hidden shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </button>
+              {% endfor %}
             </div>
+            <p class="text-xs text-base-content/70 mt-2">Mixed uses a dark sidebar and light pages.</p>
+          </fieldset>
 
-            <button type="button" id="toast-style-toggle-btn" onclick="toggleInlineDropdown('toast-style-menu', 'toast-style-chevron')"
-                    class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 text-left transition-colors">
-              <span class="bg-base-200 rounded-full w-9 h-9 flex items-center justify-center shrink-0">
-                <span id="toast-style-icon" class="w-[18px] h-[18px] text-base-content/70">
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-                </span>
-              </span>
-              <span class="flex-1 text-sm font-medium text-base-content">Notification style</span>
-              <span id="toast-style-label" class="text-xs text-base-content/50">Material Design</span>
-              <svg id="toast-style-chevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/40 transition-transform" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
-            </button>
-            <div id="toast-style-menu" class="inline-dropdown-menu hidden z-[10000] bg-base-100 border border-base-300 rounded-xl shadow-lg p-1 space-y-0.5">
-              <button type="button" class="toast-style-option w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200 text-left transition-colors" data-style="light" onclick="setToastStyle('light')">
-                <span class="w-4 h-4 text-base-content/70 shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg></span>
-                <span class="flex-1 text-sm text-base-content">Light Mode</span>
-                <svg class="toast-style-check w-4 h-4 text-primary hidden shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </button>
-              <button type="button" class="toast-style-option w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200 text-left transition-colors" data-style="inverted" onclick="setToastStyle('inverted')">
-                <span class="w-4 h-4 text-base-content/70 shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
-                <span class="flex-1 text-sm text-base-content">Dark Mode</span>
-                <svg class="toast-style-check w-4 h-4 text-primary hidden shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </button>
-              <button type="button" class="toast-style-option w-full flex items-center gap-2.5 px-2 py-1.5 rounded-lg hover:bg-base-200 text-left transition-colors" data-style="md3" onclick="setToastStyle('md3')">
-                <span class="w-4 h-4 text-base-content/70 shrink-0"><svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22c-5.5 0-10-4.5-10-10S6.5 2 12 2s10 4 10 9a3.5 3.5 0 01-3.5 3.5h-1.8a2 2 0 00-1 3.7A2 2 0 0114 22z"/><circle cx="7.5" cy="10.5" r="1" fill="currentColor" stroke="none"/><circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none"/><circle cx="16.5" cy="10.5" r="1" fill="currentColor" stroke="none"/></svg></span>
-                <span class="flex-1 text-sm text-base-content">Material Design</span>
-                <svg class="toast-style-check w-4 h-4 text-primary hidden shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg>
-              </button>
-            </div>
-          </div>
-
-          <div class="modal-action">
-            <form method="dialog">
-              <button class="btn btn-sm">Close</button>
-            </form>
-          </div>
-        </div>
-        <form method="dialog" class="modal-backdrop">
-          <button>close</button>
-        </form>
-      </dialog>
-
-      <!-- Settings & privacy modal - per-user notification display prefs
-           (routes/staff.py: update_own_notification_prefs). Distinct from
-           the admin-only due-soon threshold gear in the notifications
-           dropdown above: these three toggles don't change when an alert
-           is generated, only whether *this* account sees it once it is
-           (see services/notification_service.py's PREF_FILTER_SQL). -->
-      <dialog id="settings-privacy-modal" class="modal">
-        <div class="modal-box max-w-sm">
-          <div class="flex justify-between items-start">
-            <h3 class="font-bold text-lg mb-1">Settings &amp; privacy</h3>
-            <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
-                    onclick="document.getElementById('settings-privacy-modal').close()"
-                    aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
-          </div>
-          <p class="text-xs text-base-content/50 mb-4">Controls which alerts land in your own notification bell. Saved to this account.</p>
-
-          <div class="space-y-0.5">
-            <label class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 cursor-pointer transition-colors">
-              <span class="flex-1">
-                <span class="block text-sm font-medium text-base-content">Due-soon reminders</span>
-                <span class="block text-xs text-base-content/50">A loan you're tracking is nearing its due date</span>
-              </span>
-              <!-- Colored to reflect actual on/off state (primary blue
-                   while on, the toggle's own default muted gray while off)
-                   rather than daisyUI's toggle-primary, which only colors
-                   the toggle while :checked - off fell back to that same
-                   muted gray either way regardless of the class, reading
-                   as "always gray". Same --input-color technique as
-                   Feature Access's toggles (templates/staff/
-                   _feature_flags_modal.html) for why this needs driving
-                   directly instead of a toggle-{color} class. -->
-              <input type="checkbox" id="notify-due-soon-toggle" class="toggle toggle-sm"
-                     style="{% if staff.notify_due_soon %}--input-color: var(--color-primary);{% endif %}"
-                     {% if staff.notify_due_soon %}checked{% endif %}
-                     onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-primary)' : ''); updateNotificationPref('notify_due_soon', this.checked)">
-            </label>
-
-            <label class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 cursor-pointer transition-colors">
-              <span class="flex-1">
-                <span class="block text-sm font-medium text-base-content">Overdue alerts</span>
-                <span class="block text-xs text-base-content/50">A loan has passed its due date</span>
-              </span>
-              <input type="checkbox" id="notify-overdue-toggle" class="toggle toggle-sm"
-                     style="{% if staff.notify_overdue %}--input-color: var(--color-primary);{% endif %}"
-                     {% if staff.notify_overdue %}checked{% endif %}
-                     onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-primary)' : ''); updateNotificationPref('notify_overdue', this.checked)">
-            </label>
-
-            <label class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl hover:bg-base-200 cursor-pointer transition-colors">
-              <span class="flex-1">
-                <span class="block text-sm font-medium text-base-content">Unrestriction requests</span>
-                <span class="block text-xs text-base-content/50">Filed, approved, or denied requests you can act on or filed yourself</span>
-              </span>
-              <input type="checkbox" id="notify-requests-toggle" class="toggle toggle-sm"
-                     style="{% if staff.notify_requests %}--input-color: var(--color-primary);{% endif %}"
-                     {% if staff.notify_requests %}checked{% endif %}
-                     onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-primary)' : ''); updateNotificationPref('notify_requests', this.checked)">
-            </label>
-
-            <!-- Personal toast duration, drives TOAST_DEFAULT_DURATION_MS below - changing it needs a reload to take effect. -->
-            <div class="w-full flex items-center gap-3 px-2.5 py-2 rounded-xl">
-              <span class="flex-1">
-                <span class="block text-sm font-medium text-base-content">Toast display duration</span>
-                <span class="block text-xs text-base-content/50">How long a toast notification stays on screen before fading out</span>
-              </span>
-              <div class="flex items-center gap-2 shrink-0">
-                <input type="number" id="toast-duration-input" min="2" max="15"
-                       value="{{ staff.toast_duration_seconds or 4 }}"
-                       class="input input-bordered input-xs w-14 text-center"
-                       onchange="updateToastDuration(this.value)">
-                <span class="text-xs text-base-content/50">sec</span>
+          <section class="border-t border-base-200 mt-4 pt-4" aria-labelledby="toast-previews-title">
+            <h4 id="toast-previews-title" class="text-sm font-semibold mb-3">Notification pop-ups</h4>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label for="toast-style-select" class="block text-sm font-medium mb-1">Style</label>
+                <select id="toast-style-select" class="select select-bordered select-sm w-full"
+                        aria-describedby="toast-style-scope" onchange="setToastStyle(this.value)">
+                  <option value="md3">Material Design</option>
+                  <option value="light">Light</option>
+                  <option value="inverted">Dark</option>
+                </select>
+                <p id="toast-style-scope" class="text-xs text-base-content/70 mt-1">Saved in this browser.</p>
+              </div>
+              <div data-account-preference>
+                <label for="toast-duration-input" class="block text-sm font-medium mb-1">Duration</label>
+                <div class="flex items-center gap-2">
+                  <input type="number" id="toast-duration-input" min="2" max="15" step="1"
+                         value="{{ staff.toast_duration_seconds or 4 }}" aria-describedby="toast-duration-scope"
+                         class="input input-bordered input-sm w-20" onchange="updateToastDuration(this)">
+                  <span class="text-sm text-base-content/70">seconds</span>
+                </div>
+                <p id="toast-duration-scope" class="text-xs text-base-content/70 mt-1">Saved to your account.</p>
+                {{ account_preference_status() }}
               </div>
             </div>
-          </div>
+            <button type="button" class="btn btn-outline btn-sm mt-2" onclick="previewAccountToast()">Preview notification</button>
+            <div id="account-toast-preview" class="account-toast-preview min-h-16 mt-2"></div>
+          </section>
+        </div>
+        <form method="dialog" class="modal-backdrop"><button>Close</button></form>
+      </dialog>
 
-          <div class="modal-action">
-            <form method="dialog">
-              <button class="btn btn-sm">Close</button>
-            </form>
+      <dialog id="settings-privacy-modal" class="modal" aria-labelledby="account-notifications-title">
+        <div class="modal-box max-w-md">
+          {{ account_panel_header('account-notifications-title', 'Notifications') }}
+          <p class="text-sm text-base-content/70 mb-4">Choose what appears in your notification bell. These preferences follow your account.</p>
+
+          <div class="divide-y divide-base-200">
+            {% for field, title, description, checked in [
+              ('notify_due_soon', 'Due-soon reminders', 'A loan you’re tracking is nearing its due date.', staff.notify_due_soon),
+              ('notify_overdue', 'Overdue alerts', 'A loan has passed its due date.', staff.notify_overdue),
+              ('notify_requests', 'Unrestriction requests', 'Updates for requests you filed or can act on.', staff.notify_requests)
+            ] %}
+            <div class="py-3" data-account-preference>
+              <div class="flex justify-between items-start gap-4">
+                <div>
+                  <label for="{{ field }}" class="block text-sm font-medium">{{ title }}</label>
+                  <p id="{{ field }}-description" class="text-xs text-base-content/70 mt-1">{{ description }}</p>
+                </div>
+                <input type="checkbox" id="{{ field }}" name="{{ field }}" class="toggle toggle-primary toggle-sm"
+                       aria-describedby="{{ field }}-description" {% if checked %}checked{% endif %}
+                       onchange="updateNotificationPref(this)">
+              </div>
+              {{ account_preference_status() }}
+            </div>
+            {% endfor %}
           </div>
         </div>
-        <form method="dialog" class="modal-backdrop">
-          <button>close</button>
-        </form>
+        <form method="dialog" class="modal-backdrop"><button>Close</button></form>
       </dialog>
 
       <!-- Static FAQ modal, no backend. Keyboard shortcuts used to live here too, split into its own modal since it isn't really a FAQ answer. -->
@@ -1922,7 +1829,7 @@
                 Open full Help
               </button>
               <button type="button" class="btn btn-outline btn-sm gap-1.5"
-                      onclick="document.getElementById('help-support-modal').close(); document.getElementById('keyboard-shortcuts-modal').showModal()">
+                      onclick="document.getElementById('help-support-modal').close(); openKeyboardShortcuts()">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M6 12h.01"/><path d="M10 12h.01"/><path d="M14 12h.01"/><path d="M18 12h.01"/><path d="M7 16h10"/></svg>
                 Shortcuts
               </button>
@@ -1949,7 +1856,7 @@
             </div>
             <div class="flex items-center gap-2 shrink-0">
               <button type="button" class="btn btn-outline btn-sm gap-1.5"
-                      onclick="document.getElementById('full-help-modal').close(); document.getElementById('keyboard-shortcuts-modal').showModal();">
+                      onclick="document.getElementById('full-help-modal').close(); openKeyboardShortcuts()">
                 <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6 8h.01"/><path d="M10 8h.01"/><path d="M14 8h.01"/><path d="M18 8h.01"/><path d="M6 12h.01"/><path d="M10 12h.01"/><path d="M14 12h.01"/><path d="M18 12h.01"/><path d="M7 16h10"/></svg>
                 Keyboard shortcuts
               </button>
@@ -2030,11 +1937,11 @@
           </span>
         </div>
       {% endmacro %}
-      <dialog id="keyboard-shortcuts-modal" class="modal">
+      <dialog id="keyboard-shortcuts-modal" class="modal" aria-labelledby="account-shortcuts-title">
         <div class="modal-box max-w-4xl">
           <div class="flex justify-between items-start">
             <div>
-              <h3 class="font-bold text-lg mb-1">Keyboard shortcuts</h3>
+              <h3 id="account-shortcuts-title" class="font-bold text-lg mb-1">Keyboard shortcuts</h3>
               <p class="text-xs text-base-content/50">Disabled while typing in a text field, and while a dialog is open (except Esc, which closes it).</p>
             </div>
             <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"

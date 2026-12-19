@@ -232,6 +232,58 @@ input[type='password']::-webkit-credentials-auto-fill-button {
   outline-offset: 0;
 }
 
+.theme-mode-option[aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background-color: color-mix(in oklab, var(--color-primary) 8%, var(--color-base-100));
+}
+
+#account-menu-trigger:focus-visible {
+  outline: 1px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.account-theme-preview {
+  --preview-sidebar: #21252d;
+  --preview-surface: #f8fafc;
+  --preview-line: #c5d3e1;
+  display: flex;
+  height: 1.75rem;
+  overflow: hidden;
+  border: 1px solid var(--color-panel-border);
+  border-radius: .3rem;
+  background: var(--preview-surface);
+}
+
+.account-theme-preview[data-mode="light"] {
+  --preview-sidebar: #e5eaf0;
+}
+
+.account-theme-preview[data-mode="dark"] {
+  --preview-surface: #292d34;
+  --preview-line: #566273;
+}
+
+.account-theme-preview::before {
+  content: "";
+  width: 26%;
+  background: var(--preview-sidebar);
+}
+
+.account-theme-preview::after {
+  content: "";
+  width: 45%;
+  height: .15rem;
+  margin: .43rem .35rem;
+  background: var(--preview-line);
+  box-shadow: 0 .4rem var(--preview-line);
+}
+
+.account-toast-preview > div {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
 @media (forced-colors: active) {
   :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is(:focus, :open),
   .field-with-icon:focus-within {
