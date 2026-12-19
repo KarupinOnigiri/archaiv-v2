@@ -316,6 +316,12 @@ def audit_log_page():
     if error:
         limit, offset = 25, 0
 
+    today = date.today()
+    since = request.args.get("since", "")
+    until = request.args.get("until", "")
+    if "since" not in request.args and "until" not in request.args:
+        since = until = today.isoformat()
+
     # Only admins can filter by staff_id (non-admins always get their own
     # entries), so only fetch the staff dropdown options for admins.
     staff_options = []
@@ -338,6 +344,10 @@ def audit_log_page():
         limit=limit,
         offset=offset,
         staff_options=staff_options,
+        today=today.isoformat(),
+        yesterday=(today - timedelta(days=1)).isoformat(),
+        since=since,
+        until=until,
     )
 
 

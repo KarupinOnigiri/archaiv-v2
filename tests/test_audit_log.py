@@ -8,6 +8,11 @@ already exercised elsewhere in this suite, so rather than hand-inserting
 audit_log rows, most tests here just do one real action (e.g. resolving
 maintenance) and check it shows up correctly scoped."""
 
+from datetime import date
+import re
+
+import pytest
+
 from tests.conftest import login_as, make_asset, make_staff
 
 
@@ -129,7 +134,6 @@ def test_until_is_inclusive_of_the_whole_day(as_admin, conn):
     context deliberately compares against the *next* day's start so an
     entry logged any time today still matches ?until=today, not just
     entries at exactly midnight."""
-    from datetime import date
 
     client, csrf, _ = as_admin
     asset = make_asset(conn)
@@ -198,6 +202,26 @@ def test_page_loads_for_admin_with_staff_dropdown(as_admin, conn, department_id)
     make_staff(conn, department_id, "tool_keeper", "dropdown_tk")
     resp = client.get("/audit-log")
     assert resp.status_code == 200
+
+
+@pytest.mark.parametrize(
+    "query, since, until, preset",
+    [
+        ("", "today", "today", "today"),
+        ("?since=&until=", "", "", "all"),
+        ("?since=2026-01-02", "2026-01-02", "", None),
+        ("?until=2026-01-02", "", "2026-01-02", None),
+    ],
+)
+def test_page_defaults_to_today_and_preserves_explicit_date_ranges(as_admin, query, since, until, preset):
+    client, _, _ = as_admin
+    response = client.get(f"/audit-log{query}")
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    for field, day in (("since", since), ("until", until)):
+        expected = date.today().isoformat() if day == "today" else day
+        assert re.search(rf'id="audit-{field}-filter"[^>]*value="{expected}"', html)
+    assert re.findall(r'id="audit-preset-([^"]+)"[^>]*aria-pressed="true"', html) == ([preset] if preset else [])
 
 
 # # # STAFF PROFILE: "Full Activity" modal -----------------------------------
