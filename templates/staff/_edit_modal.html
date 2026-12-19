@@ -78,23 +78,14 @@
           <button type="button" class="btn btn-xs btn-outline" onclick="setEditStaffAssignedPreset(365)">1 Year</button>
         </div>
 
-        <!-- RFID card + PIN, admin-only (RFID login itself is admin-gated too, though
-             fields aren't blocked for other roles in case that widens later). Blank
-             CARD unassigns it; blank PIN leaves the existing one alone since it's a
-             credential and shouldn't get silently wiped by an empty submit. -->
+        <!-- A blank card unassigns it. A blank quick-login PIN keeps the existing PIN. -->
         <div class="border-t border-base-300 pt-4 grid grid-cols-2 gap-4">
           <div>
             <label class="text-xs font-semibold text-base-content/50 tracking-wide">RFID CARD</label>
             <input type="text" name="rfid_id" value="{{ staff_member.rfid_id or '' }}" placeholder="Not assigned - scan or enter a card ID"
                    autocomplete="off"
                    class="input input-bordered w-full mt-1 bg-base-100">
-            <!-- The Master Key Card reader (pi_controller/master_key_reader.py)
-                 reports a tapped card's UID as bare hex with no separators
-                 (e.g. 064703AE) - the deactivation lookup does an exact string
-                 match against this field (login_service.find_admin_for_rfid_login),
-                 so a value entered WITH colons/dashes (06:47:03:AE) silently
-                 never matches a real tap. No normalization on either side yet,
-                 so this has to be entered bare to actually work. -->
+            <!-- The HF/NFC reader reports a card UID as bare hex without separators. -->
             <p class="text-xs text-base-content/40 mt-1">Enter the bare code, no colons/dashes (e.g. <span class="font-mono">064703AE</span>, not <span class="font-mono">06:47:03:AE</span>)</p>
           </div>
           <div>
@@ -113,7 +104,7 @@
 
         <div class="bg-info/10 rounded-lg p-3 flex gap-2">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-info shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-          <p class="text-xs text-info/80">Both RFID fields are visible to admins only. To reset a password or unlock this account, use the row actions on the staff table.</p>
+          <p class="text-xs text-info/80">Admins can assign alarm key cards to Admin or In Charge accounts. To reset a password or unlock this account, use the row actions on the staff table.</p>
         </div>
 
       </div>

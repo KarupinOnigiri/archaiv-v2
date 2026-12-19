@@ -15,7 +15,7 @@ from flask import jsonify
 from database import sqlite3
 from services.settings_service import get_alarm_enabled
 from utils.logger import log_action
-from utils.validators import validate_date_string, escape_like_wildcards
+from utils.validators import decimal_scan_hex_suffix, escape_like_wildcards, validate_date_string
 
 logger = logging.getLogger(__name__)
 
@@ -273,6 +273,20 @@ def record_alarm_relay_timing(conn, event_id, alarm_relay_activated_at_ms):
 
 
 # # # DEACTIVATE (physical Master Key Card tap, reported by the Pi) --------
+
+
+def find_alarm_card_holder(conn, rfid_id):
+    """Find an active Admin or In Charge assigned to this alarm key card."""
+    return conn.execute(
+        """
+        SELECT id
+        FROM staff
+        WHERE is_active = 1
+          AND role IN ('admin', 'in_charge')
+          AND (UPPER(rfid_id) = UPPER(?) OR UPPER(rfid_id) LIKE '%' || ?)
+        """,
+        (rfid_id, decimal_scan_hex_suffix(rfid_id)),
+    ).fetchone()
 
 
 def deactivate_active_alarms(conn, staff_id, via="master_key_card"):

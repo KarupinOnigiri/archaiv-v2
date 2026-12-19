@@ -46,7 +46,7 @@
     <tr><th>Role</th><th>Can do</th></tr>
     <tr><td><strong>Tool Keeper</strong></td><td>Scan borrower/tool barcodes, process checkouts and returns, submit unrestriction requests for members.</td></tr>
     <tr><td><strong>In Charge</strong></td><td>Everything a Tool Keeper can, plus view Reports, access System Settings, directly lift a member's restriction, and approve or deny Tool Keeper-submitted unrestriction requests.</td></tr>
-    <tr><td><strong>Admin</strong></td><td>Everything In Charge can, plus manage staff accounts, database backups, permanent deletion, feedback resolution, and initial system setup. Only Admins hold the Master Key Card used to clear alarms.</td></tr>
+    <tr><td><strong>Admin</strong></td><td>Everything In Charge can, plus manage staff accounts, database backups, permanent deletion, feedback resolution, and initial system setup. Admins can assign alarm key cards to Admin and In Charge accounts.</td></tr>
   </table>
 
   <h2 id="login">Logging In</h2>
@@ -156,7 +156,7 @@
   </figure>
   <div class="callout warn">
     <strong>Clearing an active alarm</strong>
-    The intended way to clear an alarm is an Admin tapping the physical Master Key Card at the HF/NFC reader in the tool room - this requires the Admin to be physically present at the site of the alert. If the reader itself is unavailable, an Admin or In Charge can dismiss it in software instead (System &gt; Alarm) as a fallback, which also silences the physical buzzer/lamp.
+    An Admin or In Charge can clear an active alarm by tapping their registered key card at the HF/NFC reader in the tool room. An Admin assigns the card in Edit Staff. If the reader is unavailable, either role can dismiss the alarm in Monitoring by confirming their password.
   </div>
 
   <h2 id="reports">Reports</h2>

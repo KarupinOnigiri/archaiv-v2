@@ -161,7 +161,7 @@ and why it is built the way it is).
     ```
 17. Tap a tag on the antenna, confirm the terminal logs it, and confirm
     the web application's Monitoring tab shows the event.
-18. Tap the Admin's card on the ACR122U while an alarm is active and
+18. Tap a registered Admin or In Charge key card on the ACR122U while an alarm is active and
     confirm that a deactivation is logged and the relay de-energizes
     (observe the lamp).
 19. `Ctrl+C` to stop once confirmed working.

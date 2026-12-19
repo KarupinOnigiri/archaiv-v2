@@ -114,7 +114,7 @@
     <li>The main app looks up the tag against <code>assets</code>. If the matching asset has no active borrowing record, the event is classified <strong>unauthorized</strong> and recorded in <code>rfid_events</code>.</li>
     <li>The app's response tells the Pi controller to activate the alarm; the Pi controller calls <code>gpiozero</code> to energize the relay immediately.</li>
     <li>A background polling loop on the Pi controller separately re-checks the app's alarm status every few seconds, so a software-side dismissal (or a reboot mid-alarm) still keeps the physical relay in sync with the app's actual state.</li>
-    <li>An Admin taps the Master Key Card at the HF/NFC reader; the Pi controller POSTs this to <code>/api/v1/rfid-events/deactivate</code>, the app clears the active alarm, and the Pi controller de-energizes the relay.</li>
+    <li>An Admin or In Charge taps their registered key card at the HF/NFC reader; the Pi controller POSTs this to <code>/api/v1/rfid-events/deactivate</code>, the app clears the active alarm, and the Pi controller de-energizes the relay.</li>
   </ol>
 </main>
 </div>
