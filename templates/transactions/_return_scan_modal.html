@@ -458,6 +458,7 @@ async function returnScanComplete() {
     const data = await res.json();
 
     if (!res.ok) {
+      if (res.status === 401) { showSessionTimeoutModal(); return; }
       errorEl.textContent = data.error || "Couldn't complete the return.";
       errorEl.classList.remove('hidden');
       btn.disabled = false;
@@ -475,7 +476,7 @@ async function returnScanComplete() {
       showSessionTimeoutModal();
       return;
     }
-    errorEl.textContent = 'Network error - check your connection and try again.';
+    errorEl.textContent = 'Return could not be confirmed. Check Borrow & Return before submitting again.';
     errorEl.classList.remove('hidden');
     btn.disabled = false;
     btn.classList.remove('btn-disabled');

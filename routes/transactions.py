@@ -191,17 +191,17 @@ def checkout_resume_form(id):
     member, dili ma-peek ang session sa uban."""
     conn = get_db_connection()
     try:
-        resume_session = transaction_service.load_open_session_for_staff(g.staff["id"], conn)
+        sessions = transaction_service.load_open_sessions_for_staff(g.staff["id"], conn, session_id=id)
     finally:
         conn.close()
 
-    if resume_session is None or resume_session["id"] != id:
+    if not sessions:
         return jsonify({"error": "This checkout session is no longer open"}), 409
 
     return render_template(
         "transactions/_checkout_modal.html",
-        client_id=resume_session["id"],
-        resume_session=resume_session,
+        client_id=id,
+        resume_session=sessions[0],
     )
 
 
@@ -282,7 +282,8 @@ def add_item_to_session(id):
     conn = get_db_connection()
     try:
         result, error = transaction_service.add_item_to_checkout_session(
-            conn, id, g.staff["id"], asset_code, rfid_code, quantity
+            conn, id, g.staff["id"], asset_code, rfid_code, quantity,
+            retry_serialized_only=data.get("retry_serialized_only") is True,
         )
     finally:
         conn.close()

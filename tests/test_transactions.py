@@ -86,6 +86,18 @@ def test_time_out_sort_starts_with_newest_first(as_admin, url, column, direction
     assert re.search(rf'aria-label="Sort by time out"[^>]*"sort_dir": "{next_time_out}"', html)
 
 
+def test_checkout_resume_returns_the_requested_open_cart(as_admin, conn, member_id, department_id):
+    client, csrf, _ = as_admin
+    first_code = barcode_of(conn, "members", member_id)
+    second_code = barcode_of(conn, "members", make_member(conn, department_id))
+    first_session = start_session(client, csrf, first_code).get_json()["checkout_session_id"]
+    assert start_session(client, csrf, second_code).status_code == 201
+
+    response = client.get(f"/api/v1/checkout-sessions/{first_session}/resume-form")
+    assert response.status_code == 200
+    assert f'id="checkout-modal-{first_session}"' in response.get_data(as_text=True)
+
+
 def test_return_scan_preview_identifies_barcode_and_rfid(as_admin, conn, member_id, asset_id):
     client, csrf, _ = as_admin
     member_barcode = barcode_of(conn, "members", member_id)

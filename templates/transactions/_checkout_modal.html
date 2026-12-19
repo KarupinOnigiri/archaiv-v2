@@ -77,10 +77,20 @@
         <li class="flex {% if item.reservation_notice %}flex-col gap-1{% else %}items-center justify-between gap-2{% endif %} px-3 py-1.5 rounded-lg bg-base-200 text-sm" data-item-id="{{ item.id }}">
           <div class="flex items-center justify-between gap-2{% if item.reservation_notice %} w-full{% endif %}">
             <span class="truncate">{{ item.asset_name }}{% if item.barcode_id %} &middot; {{ item.barcode_id }}{% endif %}</span>
+            {% if item.asset_type == 'consumable' %}
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Remove one {{ item.asset_name }}"
+                      onclick="Checkout.removeItem(this, {{ item.id }}, this.closest('li'), 1)">-</button>
+              <span data-cart-qty class="text-xs font-medium w-8 text-center">x{{ item.quantity }}</span>
+              <button type="button" class="btn btn-ghost btn-xs btn-circle" aria-label="Add one more {{ item.asset_name }}"
+                      data-asset-code="{{ item.barcode_id }}" onclick="Checkout.addOne(this)">+</button>
+            </div>
+            {% else %}
             <button type="button" class="text-error hover:text-error/70 shrink-0" aria-label="Remove {{ item.asset_name }}" data-tooltip="Remove"
                     onclick="Checkout.removeItem(this, '{{ item.id }}', this.closest('li'))">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
             </button>
+            {% endif %}
           </div>
           <!-- Same advisory-only heads-up as a freshly-scanned item gets
                (static/js/ui.js's renderAddedItem) - recomputed server-side
@@ -104,6 +114,11 @@
         <input type="datetime-local" id="checkout-due-date-{{ client_id }}" data-role="due-date-input" class="input input-bordered input-sm w-full">
       </div>
       <div data-role="confirm-error" class="text-error text-sm mt-2 hidden"></div>
+      <div data-role="scan-sync" class="hidden mt-3 rounded-lg border border-panel px-3 py-2 text-sm">
+        <p data-role="scan-sync-message" role="status"></p>
+        <button type="button" data-role="review-cart-btn" class="btn btn-outline btn-xs mt-2 hidden"
+                onclick="Checkout.reviewCart(this)">Reload cart</button>
+      </div>
     </div>
 
     <!-- Step 3: discard confirmation (only shown when the cart has items and the user tries to close) -->

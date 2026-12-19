@@ -172,6 +172,26 @@ def test_add_consumable_to_cart_does_not_change_status(as_admin, conn, member_id
     assert status["quantity"] == 50  # not decremented until commit
 
 
+def test_offline_replay_cannot_double_a_consumable_quantity(as_admin, conn, member_id, category_id):
+    client, csrf, _ = as_admin
+    asset_id = make_consumable(conn, category_id)
+    code = barcode_of(conn, "assets", asset_id)
+    member = barcode_of(conn, "members", member_id)
+    session_id = start_session(client, csrf, member).get_json()["checkout_session_id"]
+    assert add_item(client, csrf, session_id, code, quantity=2).status_code == 201
+
+    retry = client.post(
+        f"/api/v1/checkout-sessions/{session_id}/items/add",
+        json={"asset_code": code, "quantity": 2, "retry_serialized_only": True},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert retry.status_code == 409
+    assert retry.get_json()["code"] == "confirm_consumable_quantity"
+    assert conn.execute(
+        "SELECT quantity FROM checkout_session_items WHERE checkout_session_id = ?", (session_id,)
+    ).fetchone()["quantity"] == 2
+
+
 def test_rescanning_consumable_increments_cart_quantity(as_admin, conn, member_id, category_id):
     client, csrf, _ = as_admin
     asset_id = make_consumable(conn, category_id, quantity=50)

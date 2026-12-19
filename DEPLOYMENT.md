@@ -280,8 +280,30 @@ Automatic already, with no setup required. `toolroom.service` running is
 sufficient; `services/backup_service.py`'s scheduler backs up to
 `backups/` every 30 minutes (checked against the interval configured on
 the System page), keeping the last 5. See `backup_db.py`'s docstring for
-a second, independent backup path (e.g. to a mounted USB drive) on top
-of that - most deployments do not require it.
+a second backup destination, such as a mounted USB drive. Confirm the
+drive is mounted before backing up to it, and keep a copy off the Pi.
+
+### Verify a headless deployment
+
+1. From a staff laptop, open the bookmarked LAN URL. During an approved
+   maintenance window, check that the same URL works after restarting the
+   Pi. If the address changes, check the router's DHCP reservation or the
+   Pi's configured hostname. Leave an already stable address alone.
+2. After boot, check `systemctl is-active toolroom.service` and, if installed,
+   `systemctl is-active toolroom-rfid-listener.service`. Check `/health` on
+   the Pi and through the staff URL. Scan a known test asset and confirm
+   the event appears in Monitoring and the barcode/RFID checkout and return
+   steps work as expected.
+3. Restore a backup into a separate test instance directory as `toolroom.db`.
+   Use that instance's own loopback port, with the scheduler and RFID
+   listener off. Use the matching database driver and key if the backup is
+   encrypted. Verify database integrity and check representative Inventory
+   and Borrow & Return records in the restored app before trusting the backup.
+4. Record the commit, dataset size, client and network, then measure
+   scan-to-match, confirmed checkout, filter-to-results and first Reports
+   load from the staff laptop. Use the same test data and actions for the
+   baseline and candidate. Repeat with Monitoring open and record the
+   sample count plus median and 95th percentile for each workflow.
 
 ## Troubleshooting
 

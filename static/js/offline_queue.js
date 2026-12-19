@@ -1,7 +1,5 @@
 /* offline_queue.js - queue-and-retry wrapper for scan-triggered fetch() calls
- * that fail due to a network blip (this app runs on a desk-side Raspberry Pi
- * over Wi-Fi - see DEPLOYMENT.md - so a brief drop is expected, not
- * exceptional). Loaded globally in base.html, before ui.js.
+ * that fail due to a network interruption. Loaded before ui.js.
  *
  * Contract: queuedFetch(url, options, meta) behaves exactly like fetch() when
  * the network is up (resolves to the real Response, HTTP error statuses like
@@ -13,17 +11,14 @@
  *
  * Only wire in an endpoint here if a retried duplicate POST is safe - see the
  * call sites in ui.js/checkout for the specific reasoning per endpoint
- * (add-to-cart is naturally deduped by a DB UNIQUE constraint; session-start
- * and checkout-finalize are NOT queued, see their call sites).
+ * (checkout retries are restricted to serialized tools by the server).
  *
  * Two ways a queued item resolves:
  * - Same tab, still open: the in-memory callback registered at enqueue time
  *   fires with the real response once the retry succeeds, so the UI updates
  *   normally (e.g. the cart row actually gets added).
  * - Tab was reloaded/reopened: only the persisted (url, options) survive -
- *   no callback to call. Those are drained silently in the background; the
- *   pending-count banner is the only feedback until the user next reloads
- *   whatever page reads that server-side state.
+ *   no callback to call. Checkout results are sent to the open cart by event.
  */
 (function () {
   var STORAGE_KEY = 'toolroom_offline_queue';
@@ -50,18 +45,25 @@
   function saveQueue(items) {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+      return true;
     } catch (err) {
-      // Storage full/unavailable (private window, quota) - the queue just
-      // won't survive a reload; same-tab retry via pendingCallbacks still works.
+      return false;
     }
   }
 
-  function queueLength() {
-    return loadQueue().length;
+  function queueLength(url) {
+    var items = loadQueue();
+    return url ? items.filter(function (item) { return item.url === url; }).length : items.length;
   }
 
-  function notifyQueueChanged() {
-    document.dispatchEvent(new CustomEvent('offline-queue-changed', { detail: { length: queueLength() } }));
+  function notifyQueueChanged(external) {
+    document.dispatchEvent(new CustomEvent('offline-queue-changed', {
+      detail: { length: queueLength(), external: Boolean(external) },
+    }));
+  }
+
+  function isCheckoutScan(url) {
+    return /^\/api\/v1\/checkout-sessions\/\d+\/items\/add$/.test(url);
   }
 
   function isLikelyNetworkError(err) {
@@ -100,7 +102,7 @@
     };
     var items = loadQueue();
     items.push(item);
-    saveQueue(items);
+    if (!saveQueue(items)) return new Error('The offline scan could not be stored.');
     if (typeof meta.onSuccess === 'function') {
       pendingCallbacks[id] = meta.onSuccess;
     }
@@ -136,6 +138,12 @@
     }
   }
 
+  function notifyCheckoutResult(item, scan, response, data) {
+    document.dispatchEvent(new CustomEvent('checkout-scan-settled', {
+      detail: { url: item.url, scan: scan, ok: Boolean(response?.ok), data: data },
+    }));
+  }
+
   async function drainOnce() {
     if (navigator.onLine === false) return;
     var items = loadQueue();
@@ -145,8 +153,15 @@
     var syncedCount = 0;
     for (var i = 0; i < items.length; i++) {
       var item = items[i];
+      var checkout = isCheckoutScan(item.url);
+      var scan = null;
       try {
-        var res = await fetch(item.url, item.options);
+        var options = item.options;
+        if (checkout) {
+          scan = JSON.parse(options.body);
+          options = { ...options, body: JSON.stringify({ ...scan, retry_serialized_only: true }) };
+        }
+        var res = await fetch(item.url, options);
         if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 429 && res.status !== 408)) {
           // Either it worked, or the server has a definitive (non-retryable)
           // answer for it now (e.g. the cart/session it targeted no longer
@@ -156,8 +171,10 @@
             try { cb(res); } catch (cbErr) { /* UI callback errors shouldn't break draining the rest */ }
             delete pendingCallbacks[item.id];
           }
+          var data = checkout ? await res.json().catch(function () { return {}; }) : null;
+          if (checkout) notifyCheckoutResult(item, scan, res, data);
           if (res.ok) syncedCount++;
-          else if (typeof window.showToast === 'function') {
+          else if (data?.code !== 'already_in_cart' && typeof window.showToast === 'function') {
             window.showToast('Could not sync ' + item.label + ' (HTTP ' + res.status + '). Please check the scan.', 'error');
           }
           continue;
@@ -169,6 +186,7 @@
           // Give up on this one - drop it rather than retry forever, and
           // say so, since it's otherwise a silent data-loss point.
           delete pendingCallbacks[item.id];
+          if (checkout) notifyCheckoutResult(item, scan, null, {});
           if (typeof window.showToast === 'function') {
             window.showToast('Could not sync ' + item.label + ' after several tries - please redo it.', 'error');
           }
@@ -194,6 +212,9 @@
   }
 
   window.addEventListener('online', function () { drainQueue(); });
+  window.addEventListener('storage', function (event) {
+    if (event.key === STORAGE_KEY) notifyQueueChanged(true);
+  });
   // Periodic safety net in case the 'online' event doesn't fire reliably
   // (some browsers/OS network-stack combinations are inconsistent about it).
   setInterval(function () { if (queueLength() > 0) drainQueue(); }, 20000);

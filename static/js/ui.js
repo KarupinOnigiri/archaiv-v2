@@ -2124,6 +2124,59 @@ window.Checkout = (function () {
     return list ? list.children.length : 0;
   }
 
+  function checkoutScanUrl(sessionId) {
+    return `/api/v1/checkout-sessions/${sessionId}/items/add`;
+  }
+
+  function updateCheckoutActions(clientId) {
+    const s = state.get(clientId);
+    if (!s || !dialogOf(clientId)) return;
+    const pending = s.queuedScans || 0;
+    const status = fieldOf(clientId, 'scan-sync');
+    const message = pending
+      ? `Pending sync · ${pending} scan${pending === 1 ? '' : 's'} waiting for the server.`
+      : s.reviewMessage || '';
+    status.classList.toggle('hidden', !message);
+    const text = fieldOf(clientId, 'scan-sync-message');
+    if (text.textContent !== message) text.textContent = message;
+    const busy = s.scanInProgress || s.addsInFlight || s.reviewingCart || s.completing;
+    const review = fieldOf(clientId, 'review-cart-btn');
+    review.classList.toggle('hidden', !s.reviewMessage || pending > 0);
+    review.disabled = Boolean(busy);
+    fieldOf(clientId, 'complete-btn').disabled = Boolean(pending || s.reviewMessage || busy);
+    if (isMinimized(clientId)) updateDockLabel(clientId);
+  }
+
+  function syncQueuedScans(clientId, external = false) {
+    const s = state.get(clientId);
+    const count = s.sessionId ? window.OfflineQueue?.getQueueLength(checkoutScanUrl(s.sessionId)) || 0 : 0;
+    if (external && count < s.queuedScans) {
+      s.reviewMessage = 'Scan status changed in another tab. Reload the cart to review its items.';
+    }
+    s.queuedScans = count;
+    updateCheckoutActions(clientId);
+  }
+
+  document.addEventListener('offline-queue-changed', (e) => {
+    state.forEach((s, clientId) => {
+      if (s.sessionId) syncQueuedScans(clientId, e.detail.external);
+    });
+  });
+
+  document.addEventListener('checkout-scan-settled', (e) => {
+    const { url, data, scan, ok } = e.detail;
+    state.forEach((s, clientId) => {
+      if (!s.sessionId || url !== checkoutScanUrl(s.sessionId)) return;
+      const alreadyAdded = data.code === 'already_in_cart' && data.item_id && data.asset_name;
+      if ((ok && data.item_id) || alreadyAdded) {
+        window.Checkout._renderAddedItem(clientId, scan.asset_code, scan.rfid_code, data);
+      } else {
+        s.reviewMessage = data.error || 'A scan could not be confirmed. Reload the cart before scanning again.';
+      }
+      updateCheckoutActions(clientId);
+    });
+  });
+
   // Finds the cart row for a rescanned-and-already-there asset and flashes
   // it via the global flashHighlight() - see that function (near
   // showToast, above) for why it's inline-style-driven rather than a CSS
@@ -2145,7 +2198,7 @@ window.Checkout = (function () {
     const s = state.get(clientId);
     const count = cartItemCount(clientId);
     dockLabel.textContent = (s && s.memberFirstName)
-      ? `${s.memberFirstName} \u00b7 ${s.memberBarcode} \u00b7 ${count} item${count === 1 ? '' : 's'}`
+      ? `${s.memberFirstName} \u00b7 ${s.memberBarcode} \u00b7 ${count} item${count === 1 ? '' : 's'}${s.queuedScans ? ' · Pending sync' : s.reviewMessage ? ' · Review cart' : ''}`
       : 'Checkout';
   }
 
@@ -2178,8 +2231,10 @@ window.Checkout = (function () {
         // Holds the first scan of a barcode-then-RFID pair while awaiting
         // the (optional) second scan - see addItem()/skipRfidVerify().
         pendingAssetCode: null,
+        queuedScans: 0,
+        addsInFlight: 0,
       });
-      if (isMinimized(clientId)) updateDockLabel(clientId);
+      syncQueuedScans(clientId);
     },
 
     // Soft cap so the dock tray (and the list of open sessions on the
@@ -2241,6 +2296,7 @@ window.Checkout = (function () {
         fieldOf(clientId, 'cart-count').classList.remove('hidden');
         fieldOf(clientId, 'minimize-btn').classList.remove('hidden');
         fieldOf(clientId, 'cancel-btn').textContent = 'Cancel';
+        syncQueuedScans(clientId);
         fieldOf(clientId, 'asset-code-input').focus();
       } catch (err) {
         errorEl.textContent = 'Network error - check your connection and try again.';
@@ -2280,16 +2336,18 @@ window.Checkout = (function () {
       const clientId = clientIdOf(btn);
       const s = state.get(clientId);
       const input = fieldOf(clientId, 'asset-code-input');
-      if (!s || s.scanInProgress) return;
+      if (!s || s.scanInProgress || s.reviewingCart || s.completing) return;
       const value = input.value.trim();
 
       s.scanInProgress = true;
       input.readOnly = true;
+      updateCheckoutActions(clientId);
       try {
         await this._handleAssetScan(clientId, s, input, value);
       } finally {
         s.scanInProgress = false;
         input.readOnly = false;
+        updateCheckoutActions(clientId);
       }
     },
 
@@ -2379,6 +2437,128 @@ window.Checkout = (function () {
       return false;
     },
 
+    addOne(btn) {
+      this._addAssetByCode(clientIdOf(btn), btn.dataset.assetCode, null, 1);
+    },
+
+    _renderAddedItem(clientId, assetCode, rfidCode, data) {
+      const s = state.get(clientId);
+      const list = fieldOf(clientId, 'cart-list');
+      if (!list) return;
+      renderScanMatch(fieldOf(clientId, 'scan-match'), data, rfidCode ? 'Added to checkout · Scan verified' : 'Added to checkout');
+      const isConsumable = data.asset_type === 'consumable';
+      const existing = list.querySelector(`li[data-item-id="${data.item_id}"]`);
+      if (existing) {
+        // Re-scan of an already-in-cart consumable: server already
+        // incremented its quantity (add_item_to_checkout_session) - just
+        // reflect the new total, don't add a second row. A retried/queued
+        // duplicate of the SAME add lands here too and is a harmless no-op
+        // (same quantity value written again).
+        const qtyEl = existing.querySelector('[data-cart-qty]');
+        if (qtyEl) qtyEl.textContent = `x${data.quantity}`;
+        flashHighlight(existing, 2000);
+        document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
+        return;
+      }
+      const li = document.createElement('li');
+      // flex-col (not the plain row this used to be) whenever a
+      // reservation notice needs a second line underneath - same
+      // structure either way otherwise, so a plain item's row still
+      // looks identical to before.
+      li.className = data.reservation_notice
+        ? 'flex flex-col gap-1 px-3 py-1.5 rounded-lg bg-base-200 text-sm'
+        : 'flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-base-200 text-sm';
+      li.dataset.itemId = data.item_id;
+
+      const row = data.reservation_notice ? document.createElement('div') : li;
+      if (data.reservation_notice) row.className = 'flex items-center justify-between gap-2';
+
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'truncate flex-1';
+      nameSpan.textContent = data.barcode_id ? `${data.asset_name} · ${data.barcode_id}` : data.asset_name;
+      row.appendChild(nameSpan);
+
+      if (isConsumable) {
+        // Quantity stepper instead of a single remove icon - "-" decrements
+        // the cart line (removing it outright once it hits zero), "+"
+        // re-runs the same add-to-cart call that a rescan would trigger.
+        const stepper = document.createElement('div');
+        stepper.className = 'flex items-center gap-1.5 shrink-0';
+        const minusBtn = document.createElement('button');
+        minusBtn.type = 'button';
+        minusBtn.className = 'btn btn-ghost btn-xs btn-circle';
+        minusBtn.setAttribute('aria-label', `Remove one ${data.asset_name}`);
+        minusBtn.textContent = '-';
+        minusBtn.onclick = () => Checkout.removeItem(minusBtn, data.item_id, li, 1);
+        const qtySpan = document.createElement('span');
+        qtySpan.className = 'text-xs font-medium w-8 text-center';
+        qtySpan.dataset.cartQty = '';
+        qtySpan.textContent = `x${data.quantity}`;
+        const plusBtn = document.createElement('button');
+        plusBtn.type = 'button';
+        plusBtn.className = 'btn btn-ghost btn-xs btn-circle';
+        plusBtn.setAttribute('aria-label', `Add one more ${data.asset_name}`);
+        plusBtn.textContent = '+';
+        plusBtn.onclick = () => this._addAssetByCode(clientId, assetCode, null, 1);
+        stepper.appendChild(minusBtn);
+        stepper.appendChild(qtySpan);
+        stepper.appendChild(plusBtn);
+        li.appendChild(stepper);
+      } else {
+        const removeBtn = document.createElement('button');
+        removeBtn.type = 'button';
+        removeBtn.className = 'text-error hover:text-error/70 shrink-0';
+        removeBtn.setAttribute('aria-label', `Remove ${data.asset_name}`);
+        removeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>';
+        removeBtn.onclick = () => Checkout.removeItem(removeBtn, data.item_id, li);
+        row.appendChild(removeBtn);
+      }
+      if (row !== li) li.appendChild(row);
+
+      // Advisory-only heads-up (see services/transaction_service.py's
+      // add_item_to_checkout_session) - this asset has an upcoming
+      // reservation, but nothing here blocks the checkout itself, just
+      // surfaces it the same moment staff scan it in, same as the
+      // "RESERVED FOR" banner on the asset's own Details panel.
+      if (data.reservation_notice) {
+        // Built with textContent, not an innerHTML template string - this
+        // file is shared across every page (including ones with no local
+        // escapeHtml helper of their own), and member_name ultimately
+        // comes from user-entered data.
+        const notice = document.createElement('p');
+        notice.className = 'text-xs text-warning flex items-start gap-1';
+        notice.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>';
+        const noticeText = document.createElement('span');
+        noticeText.textContent = `Reserved for ${data.reservation_notice.member_name}, ${formatDateTime12h(data.reservation_notice.start_at)} – ${formatDateTime12h(data.reservation_notice.end_at)}`;
+        notice.appendChild(noticeText);
+        li.appendChild(notice);
+      }
+
+      list.appendChild(li);
+      // Confirms the scan actually landed - same green glow already used
+      // for an already-in-cart rescan, just on the freshly-added row this
+      // time. Matters most right after an RFID verification tap (the whole
+      // point of that second scan is "yes, this is the real tool"), but
+      // it's shown for a plain barcode-only add too so the feedback is
+      // consistent either way.
+      flashHighlight(li, 2000);
+      // This asset just flipped available -> reserved (or a consumable's
+      // quantity dropped) - the Inventory table (if it's the page
+      // underneath, or wherever staff navigate to next) shouldn't need a
+      // manual refresh to notice, same as every other status-changing
+      // action in the app already does via this same event.
+      document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
+
+      // Remembers which asset code produced which cart item id, so the
+      // browse panel (if open) can grey an asset out the moment it's
+      // added, and un-grey it again if the item is later removed --
+      // without this we'd only know the asset's *name*, not the code
+      // the panel keys its rows on.
+      if (!s.cartAssetCodes) s.cartAssetCodes = new Map();
+      s.cartAssetCodes.set(String(data.item_id), assetCode);
+      this._updateCartCount(clientId);
+    },
+
     // Shared by the manual scan input above and the browse-available-assets
     // panel below - both end up adding one asset code to the same cart, so
     // the actual API call + cart-list DOM update only lives once. Returns
@@ -2390,147 +2570,23 @@ window.Checkout = (function () {
       const errorEl = fieldOf(clientId, 'item-error');
       errorEl.classList.add('hidden');
       if (!rfidCode) renderScanMatch(fieldOf(clientId, 'scan-match'), null);
-      if (!assetCode || !s.sessionId) return false;
+      if (!assetCode || !s.sessionId || s.reviewingCart || s.completing) return false;
 
-      // Renders the cart row from whatever response eventually comes back -
-      // called immediately below on a live response, or later (possibly
-      // after this whole call has already returned false) by offline_queue.js
-      // once a queued retry succeeds, if this tab is still open. Safe to
-      // retry: add-to-cart is guarded server-side by both the atomic
-      // status='available'->'reserved' claim and checkout_session_items'
-      // UNIQUE(checkout_session_id, asset_id), so a duplicate POST from a
-      // retried queue item just comes back 409 already_in_cart, not a
-      // second row - see offline_queue.js's module doc.
-      const renderAddedItem = (data) => {
-        const list = fieldOf(clientId, 'cart-list');
-        if (!list) return;
-        renderScanMatch(fieldOf(clientId, 'scan-match'), data, rfidCode ? 'Added to checkout · Scan verified' : 'Added to checkout');
-        const isConsumable = data.asset_type === 'consumable';
-        const existing = list.querySelector(`li[data-item-id="${data.item_id}"]`);
-        if (existing) {
-          // Re-scan of an already-in-cart consumable: server already
-          // incremented its quantity (add_item_to_checkout_session) - just
-          // reflect the new total, don't add a second row. A retried/queued
-          // duplicate of the SAME add lands here too and is a harmless no-op
-          // (same quantity value written again).
-          const qtyEl = existing.querySelector('[data-cart-qty]');
-          if (qtyEl) qtyEl.textContent = `x${data.quantity}`;
-          flashHighlight(existing, 2000);
-          document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
-          return;
-        }
-        const li = document.createElement('li');
-        // flex-col (not the plain row this used to be) whenever a
-        // reservation notice needs a second line underneath - same
-        // structure either way otherwise, so a plain item's row still
-        // looks identical to before.
-        li.className = data.reservation_notice
-          ? 'flex flex-col gap-1 px-3 py-1.5 rounded-lg bg-base-200 text-sm'
-          : 'flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-base-200 text-sm';
-        li.dataset.itemId = data.item_id;
-
-        const row = data.reservation_notice ? document.createElement('div') : li;
-        if (data.reservation_notice) row.className = 'flex items-center justify-between gap-2';
-
-        const nameSpan = document.createElement('span');
-        nameSpan.className = 'truncate flex-1';
-        nameSpan.textContent = data.barcode_id ? `${data.asset_name} · ${data.barcode_id}` : data.asset_name;
-        row.appendChild(nameSpan);
-
-        if (isConsumable) {
-          // Quantity stepper instead of a single remove icon - "-" decrements
-          // the cart line (removing it outright once it hits zero), "+"
-          // re-runs the same add-to-cart call that a rescan would trigger.
-          const stepper = document.createElement('div');
-          stepper.className = 'flex items-center gap-1.5 shrink-0';
-          const minusBtn = document.createElement('button');
-          minusBtn.type = 'button';
-          minusBtn.className = 'btn btn-ghost btn-xs btn-circle';
-          minusBtn.setAttribute('aria-label', `Remove one ${data.asset_name}`);
-          minusBtn.textContent = '-';
-          minusBtn.onclick = () => Checkout.removeItem(minusBtn, data.item_id, li, 1);
-          const qtySpan = document.createElement('span');
-          qtySpan.className = 'text-xs font-medium w-8 text-center';
-          qtySpan.dataset.cartQty = '';
-          qtySpan.textContent = `x${data.quantity}`;
-          const plusBtn = document.createElement('button');
-          plusBtn.type = 'button';
-          plusBtn.className = 'btn btn-ghost btn-xs btn-circle';
-          plusBtn.setAttribute('aria-label', `Add one more ${data.asset_name}`);
-          plusBtn.textContent = '+';
-          plusBtn.onclick = () => this._addAssetByCode(clientId, assetCode, null, 1);
-          stepper.appendChild(minusBtn);
-          stepper.appendChild(qtySpan);
-          stepper.appendChild(plusBtn);
-          li.appendChild(stepper);
-        } else {
-          const removeBtn = document.createElement('button');
-          removeBtn.type = 'button';
-          removeBtn.className = 'text-error hover:text-error/70 shrink-0';
-          removeBtn.setAttribute('aria-label', `Remove ${data.asset_name}`);
-          removeBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>';
-          removeBtn.onclick = () => Checkout.removeItem(removeBtn, data.item_id, li);
-          row.appendChild(removeBtn);
-        }
-        if (row !== li) li.appendChild(row);
-
-        // Advisory-only heads-up (see services/transaction_service.py's
-        // add_item_to_checkout_session) - this asset has an upcoming
-        // reservation, but nothing here blocks the checkout itself, just
-        // surfaces it the same moment staff scan it in, same as the
-        // "RESERVED FOR" banner on the asset's own Details panel.
-        if (data.reservation_notice) {
-          // Built with textContent, not an innerHTML template string - this
-          // file is shared across every page (including ones with no local
-          // escapeHtml helper of their own), and member_name ultimately
-          // comes from user-entered data.
-          const notice = document.createElement('p');
-          notice.className = 'text-xs text-warning flex items-start gap-1';
-          notice.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-3 h-3 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>';
-          const noticeText = document.createElement('span');
-          noticeText.textContent = `Reserved for ${data.reservation_notice.member_name}, ${formatDateTime12h(data.reservation_notice.start_at)} – ${formatDateTime12h(data.reservation_notice.end_at)}`;
-          notice.appendChild(noticeText);
-          li.appendChild(notice);
-        }
-
-        list.appendChild(li);
-        // Confirms the scan actually landed - same green glow already used
-        // for an already-in-cart rescan, just on the freshly-added row this
-        // time. Matters most right after an RFID verification tap (the whole
-        // point of that second scan is "yes, this is the real tool"), but
-        // it's shown for a plain barcode-only add too so the feedback is
-        // consistent either way.
-        flashHighlight(li, 2000);
-        // This asset just flipped available -> reserved (or a consumable's
-        // quantity dropped) - the Inventory table (if it's the page
-        // underneath, or wherever staff navigate to next) shouldn't need a
-        // manual refresh to notice, same as every other status-changing
-        // action in the app already does via this same event.
-        document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
-
-        // Remembers which asset code produced which cart item id, so the
-        // browse panel (if open) can grey an asset out the moment it's
-        // added, and un-grey it again if the item is later removed --
-        // without this we'd only know the asset's *name*, not the code
-        // the panel keys its rows on.
-        if (!s.cartAssetCodes) s.cartAssetCodes = new Map();
-        s.cartAssetCodes.set(String(data.item_id), assetCode);
-        this._updateCartCount(clientId);
-      };
-
+      const sessionId = s.sessionId;
+      s.addsInFlight += 1;
+      updateCheckoutActions(clientId);
       try {
         const res = await (window.OfflineQueue ? window.OfflineQueue.queuedFetch : fetch)(
-          `/api/v1/checkout-sessions/${s.sessionId}/items/add`,
+          checkoutScanUrl(sessionId),
           {
             method: 'POST',
             headers: csrfHeaders(),
             body: JSON.stringify({ asset_code: assetCode, rfid_code: rfidCode || null, quantity: quantity || 1 }),
           },
-          { label: `adding ${assetCode}`, onSuccess: async (queuedRes) => {
-            if (queuedRes.ok) renderAddedItem(await queuedRes.json());
-          } }
+          { label: `adding ${assetCode}` }
         );
         const data = await res.json();
+        if (state.get(clientId) !== s || s.sessionId !== sessionId) return false;
 
         if (!res.ok) {
           if (res.status === 401) { showSessionTimeoutModal(); return false; }
@@ -2543,18 +2599,18 @@ window.Checkout = (function () {
           return false;
         }
 
-        renderAddedItem(data);
+        this._renderAddedItem(clientId, assetCode, rfidCode, data);
         return true;
       } catch (err) {
         if (window.OfflineQueue && window.OfflineQueue.isOfflineQueuedError(err)) {
-          // Already toasted "saved offline" by queuedFetch - nothing more to
-          // show here; the row appears once the retry succeeds (onSuccess
-          // above), or silently server-side if this tab gets reloaded first.
           return false;
         }
         errorEl.textContent = 'Network error - check your connection and try again.';
         errorEl.classList.remove('hidden');
         return false;
+      } finally {
+        s.addsInFlight -= 1;
+        updateCheckoutActions(clientId);
       }
     },
 
@@ -2563,7 +2619,7 @@ window.Checkout = (function () {
     async removeItem(el, itemId, li, decrementBy) {
       const clientId = clientIdOf(el);
       const s = state.get(clientId);
-      if (!s || !s.sessionId) return;
+      if (!s || !s.sessionId || s.reviewingCart || s.completing) return;
       try {
         const url = `/api/v1/checkout-sessions/${s.sessionId}/items/${itemId}/remove`
           + (decrementBy ? `?decrement_by=${encodeURIComponent(decrementBy)}` : '');
@@ -2872,12 +2928,44 @@ window.Checkout = (function () {
       if (isMinimized(clientId)) updateDockLabel(clientId);
     },
 
+    async reviewCart(btn) {
+      const clientId = clientIdOf(btn);
+      const s = state.get(clientId);
+      if (!s?.sessionId || btn.disabled) return;
+      s.reviewingCart = true;
+      updateCheckoutActions(clientId);
+      try {
+        const res = await fetch(`/api/v1/checkout-sessions/${s.sessionId}/resume-form`);
+        if (res.status === 401) showSessionTimeoutModal();
+        if (!res.ok) throw new Error('Cart refresh failed');
+        const html = new DOMParser().parseFromString(await res.text(), 'text/html');
+        const serverList = html.querySelector('[data-role="cart-list"]');
+        const cart = fieldOf(clientId, 'cart-list');
+        if (!cart) return;
+        if (!serverList) throw new Error('Cart contents missing');
+        cart.replaceChildren(...serverList.children);
+        s.cartAssetCodes?.clear();
+        renderScanMatch(fieldOf(clientId, 'scan-match'), null);
+        s.reviewMessage = '';
+        this._updateCartCount(clientId);
+      } catch {
+        s.reviewMessage = 'Could not reload the cart. Check the connection and try again.';
+      } finally {
+        s.reviewingCart = false;
+        syncQueuedScans(clientId);
+      }
+    },
+
     async complete(btn) {
       const clientId = clientIdOf(btn);
       const s = state.get(clientId);
       const errorEl = fieldOf(clientId, 'confirm-error');
       errorEl.classList.add('hidden');
       if (!s || !s.sessionId) return;
+      syncQueuedScans(clientId);
+      if (btn.disabled) return;
+      s.completing = true;
+      updateCheckoutActions(clientId);
 
       const dueDateInput = fieldOf(clientId, 'due-date-input').value;
       const dueDate = dueDateInput ? dueDateInput.replace('T', ' ') + ':00' : null;
@@ -2908,8 +2996,12 @@ window.Checkout = (function () {
         document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
         this._resetForNextTrainee(clientId);
       } catch (err) {
-        errorEl.textContent = 'Network error - check your connection and try again.';
+        s.reviewMessage = 'Checkout could not be confirmed. Check Borrow & Return before trying again.';
+        errorEl.textContent = 'If checkout already went through, the loan will appear in Borrow & Return.';
         errorEl.classList.remove('hidden');
+      } finally {
+        s.completing = false;
+        syncQueuedScans(clientId);
       }
     },
 
@@ -2924,6 +3016,7 @@ window.Checkout = (function () {
       s.memberFirstName = null;
       s.memberBarcode = null;
       s.pendingAssetCode = null;
+      s.reviewMessage = '';
       fieldOf(clientId, 'pending-verify-hint')?.classList.add('hidden');
       renderScanMatch(fieldOf(clientId, 'scan-match'), null);
       fieldOf(clientId, 'cart-list').innerHTML = '';
@@ -3032,10 +3125,10 @@ window.Checkout = (function () {
     // scanned progress on the line.
     requestClose(el) {
       const clientId = clientIdOf(el);
-      const count = cartItemCount(clientId);
+      const s = state.get(clientId);
+      const count = cartItemCount(clientId) + (s?.queuedScans || 0);
 
       if (isMinimized(clientId)) {
-        const s = state.get(clientId);
         const who = (s && s.memberFirstName) ? `${s.memberFirstName}'s checkout` : 'this checkout';
         const message = count > 0
           ? `Close ${who}? ${count} scanned item${count === 1 ? '' : 's'} will be lost.`

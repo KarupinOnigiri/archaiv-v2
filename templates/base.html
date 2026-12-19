@@ -2374,7 +2374,7 @@
     monitoringAlarmPollEnabled: {{ (true if (staff and feature_flags.monitoring) else false) | tojson }},
   };
 </script>
-<script src="{{ url_for('static', filename='js/offline_queue.js') }}"></script>
+<script src="{{ asset_url('js/offline_queue.js') }}"></script>
 <!-- ui.min.js is a build artifact, not the source - edit static/js/ui.js
      itself, then regenerate this file (same input/output split as
      input.css -> output.css above app.py). Rebuild with:

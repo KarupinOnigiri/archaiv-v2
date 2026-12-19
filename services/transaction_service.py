@@ -140,18 +140,21 @@ def require_session_owner(session, staff_id):
     return None
 
 
-def load_open_sessions_for_staff(staff_id, conn):
+def load_open_sessions_for_staff(staff_id, conn, *, session_id=None):
     """Tanang open checkout sessions sa usa ka staff member, dungan sa items -
     single source para sa dock/banner (walay laing duplicate query)."""
+    session_filter = "AND checkout_sessions.id = ?" if session_id is not None else ""
+    params = (staff_id, session_id) if session_id is not None else (staff_id,)
     sessions = conn.execute(
-        """
+        f"""
         SELECT checkout_sessions.*, members.barcode_id AS member_barcode, members.first_name AS member_first_name
         FROM checkout_sessions
         JOIN members ON checkout_sessions.member_id = members.id
         WHERE checkout_sessions.staff_id = ? AND checkout_sessions.status = 'open'
+        {session_filter}
         ORDER BY checkout_sessions.created_at DESC
         """,
-        (staff_id,),
+        params,
     ).fetchall()
 
     stale_minutes = get_checkout_session_stale_minutes(conn)
@@ -170,7 +173,8 @@ def load_open_sessions_for_staff(staff_id, conn):
 
         items = conn.execute(
             """
-            SELECT checkout_session_items.id AS id, checkout_session_items.asset_id AS asset_id, assets.name AS asset_name, assets.barcode_id AS barcode_id
+            SELECT checkout_session_items.id AS id, checkout_session_items.asset_id,
+                   checkout_session_items.quantity, assets.name AS asset_name, assets.barcode_id, assets.asset_type
             FROM checkout_session_items
             JOIN assets ON checkout_session_items.asset_id = assets.id
             WHERE checkout_session_items.checkout_session_id = ?
@@ -672,7 +676,9 @@ def list_available_members_for_checkout(conn):
     }
 
 
-def add_item_to_checkout_session(conn, session_id, staff_id, asset_code, rfid_code=None, quantity=1):
+def add_item_to_checkout_session(
+    conn, session_id, staff_id, asset_code, rfid_code=None, quantity=1, *, retry_serialized_only=False
+):
     """Mag-scan ug usa ka asset paingon sa cart - gi-claim atomically (available
     -> reserved) sa una pa i-insert ang row. Optional ang rfid_code - kung
     naay second confirmatory scan (RFID tag, barcode balik, o asset ID), gi-
@@ -720,6 +726,16 @@ def add_item_to_checkout_session(conn, session_id, staff_id, asset_code, rfid_co
     if rfid_error:
         return None, rfid_error
 
+    # A lost response can leave a quantity increase already applied.
+    if retry_serialized_only and asset["asset_type"] == "consumable":
+        return None, (
+            jsonify({
+                "error": f"Review the quantity of {asset['name']} before adding it again.",
+                "code": "confirm_consumable_quantity",
+            }),
+            409,
+        )
+
     already_in_cart = conn.execute(
         "SELECT id, quantity FROM checkout_session_items WHERE checkout_session_id = ? AND asset_id = ?",
         (session_id, asset["id"]),
@@ -740,6 +756,9 @@ def add_item_to_checkout_session(conn, session_id, staff_id, asset_code, rfid_co
                     "error": f"{asset['name']} is already in the cart",
                     "code": "already_in_cart",
                     "item_id": already_in_cart["id"],
+                    "asset_name": asset["name"],
+                    "barcode_id": asset["barcode_id"],
+                    "image_path": asset["image_path"],
                 }
             ),
             409,
