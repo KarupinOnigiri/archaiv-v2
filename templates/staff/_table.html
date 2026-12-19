@@ -9,7 +9,9 @@
 {% macro sort_header(label, col) %}
 {% set next_dir = "desc" if (sort_by == col and sort_dir == "asc") else "asc" %}
 {% set is_active = (sort_by == col) %}
-<th class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">
+<th role="columnheader" scope="col"
+    {% if is_active %}aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}
+    class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">
   <button type="button" class="inline-flex items-center gap-1 hover:text-base-content {% if is_active %}text-primary font-semibold{% endif %}"
           hx-get="/api/v1/staff"
           hx-target="#staff-table-container"
@@ -31,7 +33,7 @@
 </th>
 {% endmacro %}
 
-<table class="table w-full table-fixed" data-total-count="{{ total_count }}" data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
+<table role="table" aria-label="Staff" class="table adaptive-list directory-table w-full table-fixed" data-total-count="{{ total_count }}" data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
   <colgroup>
     <!-- Checkbox column is unconditional, same as Members'/Inventory's - keeps
          the columns from shifting depending on who's viewing it. -->
@@ -46,9 +48,9 @@
     <col style="width: 9%">
     <col style="width: 5rem">
   </colgroup>
-  <thead>
-    <tr class="text-left text-xs text-base-content/50 tracking-wide">
-      <th class="py-2 w-8 sticky top-0 z-10 bg-base-100 border-b border-base-300">
+  <thead role="rowgroup">
+    <tr role="row" class="text-left text-xs text-base-content/50 tracking-wide">
+      <th role="columnheader" scope="col" class="py-2 w-8 sticky top-0 z-10 bg-base-100 border-b border-base-300">
         {% if can_bulk_act %}
         <input type="checkbox" id="select-all-checkbox" class="checkbox checkbox-sm"
                aria-label="Select all rows on this page" data-tooltip="Select all rows on this page">
@@ -59,21 +61,21 @@
       {{ sort_header("STAFF CODE", "staff_code") }}
       {{ sort_header("ROLE", "role") }}
       {{ sort_header("DEPARTMENT", "department") }}
-      <th class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">ASSIGNED</th>
-      <th class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">USAGE</th>
-      <th class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">STATUS</th>
-      <th class="py-2 font-semibold text-right sticky top-0 z-10 bg-base-100 border-b border-base-300">ACTIONS</th>
+      <th role="columnheader" scope="col" class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">ASSIGNED</th>
+      <th role="columnheader" scope="col" class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">USAGE</th>
+      <th role="columnheader" scope="col" class="py-2 font-semibold sticky top-0 z-10 bg-base-100 border-b border-base-300">STATUS</th>
+      <th role="columnheader" scope="col" class="py-2 font-semibold text-right sticky top-0 z-10 bg-base-100 border-b border-base-300">ACTIONS</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody role="rowgroup">
     {% for row in staff_list %}
-    <tr class="border-b border-base-200 last:border-0 hover:bg-base-200/40 cursor-pointer"
+    <tr role="row" class="border-b border-base-200 last:border-0 hover:bg-base-200/40 cursor-pointer"
         hx-get="/api/v1/staff/{{ row.id }}/profile"
         hx-target="#modal-container"
         hx-swap="beforeend"
         hx-trigger="click[!target.closest('input,.dropdown,button,a')]">
 
-      <td class="py-2">
+      <td role="cell" data-label="Select" class="py-2">
         {% if can_bulk_act %}
         <input type="checkbox" class="staff-row-checkbox checkbox checkbox-sm"
                value="{{ row.id }}" data-name="{{ full_name(row.first_name, row.last_name, row.middle_name, row.suffix) }}"
@@ -81,7 +83,7 @@
         {% endif %}
       </td>
 
-      <td class="py-2">
+      <td role="cell" data-label="Staff" class="py-2">
         <div class="flex items-center gap-3">
           <div class="w-6 h-6 rounded-full bg-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
             {% if row.photo_path %}
@@ -96,26 +98,26 @@
         </div>
       </td>
 
-      <td class="py-2 text-base-content/70 truncate">@{{ row.username }}</td>
+      <td role="cell" data-label="Username" class="py-2 text-base-content/70 truncate">@{{ row.username }}</td>
 
-      <td class="py-2 text-base-content/70 truncate">{{ row.staff_code or "-" }}</td>
+      <td role="cell" data-label="Staff code" class="py-2 text-base-content/70 truncate">{{ row.staff_code or "-" }}</td>
 
-      <td class="py-2">
+      <td role="cell" data-label="Role" class="py-2">
         {% if row.role == "admin" %}
-        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium bg-primary/10 text-primary">Admin</span>
+        <span class="record-table-status record-table-status-primary">Admin</span>
         {% elif row.role == "in_charge" %}
-        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium bg-info/10 text-info">In Charge</span>
+        <span class="record-table-status record-table-status-info">In Charge</span>
         {% else %}
         <!-- whitespace-nowrap - "Tool Keeper" was wrapping onto two lines and
              inflating row height. Letting the badge overflow a touch into the
              roomy DEPARTMENT column reads better than doubling every row's height. -->
-        <span class="inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-medium bg-base-300 text-base-content/70">Tool Keeper</span>
+        <span class="record-table-status">Tool Keeper</span>
         {% endif %}
       </td>
 
-      <td class="py-2 text-base-content/70 truncate">{{ row.department }}</td>
+      <td role="cell" data-label="Department" class="py-2 text-base-content/70 truncate">{{ row.department }}</td>
 
-      <td class="py-2 text-base-content/70 truncate">
+      <td role="cell" data-label="Assigned" class="py-2 text-base-content/70 truncate">
         {% if row.assigned_start or row.assigned_end %}
           {% if row.assigned_end == PERMANENT_ASSIGNED_END %}
           {{ row.assigned_start or "-" }} &rarr; <span class="text-base-content/50">Permanent</span>
@@ -136,21 +138,21 @@
         {% endif %}
       </td>
 
-      <td class="py-2">
+      <td role="cell" data-label="Usage" class="py-2">
         {% if row.usage_status == "permanent" %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-base-300 text-base-content/60 whitespace-nowrap">Indefinite</span>
+        <span class="record-table-status">Indefinite</span>
         {% elif row.usage_status == "expired" %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-error/10 text-error whitespace-nowrap"
+        <span class="record-table-status record-table-status-error"
               data-tooltip="Assignment window ended {{ row.assigned_end }} - this account can no longer log in on it">
           Expired {{ -row.usage_days_left }}d ago
         </span>
         {% elif row.usage_status == "expiring_soon" %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-warning/10 text-warning whitespace-nowrap"
+        <span class="record-table-status record-table-status-warning"
               data-tooltip="Assignment window ends {{ row.assigned_end }}">
           {% if row.usage_days_left == 0 %}Last day{% elif row.usage_days_left == 1 %}1 day left{% else %}{{ row.usage_days_left }} days left{% endif %}
         </span>
         {% elif row.usage_status == "active" %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-success/10 text-success whitespace-nowrap"
+        <span class="record-table-status record-table-status-success"
               data-tooltip="Assignment window ends {{ row.assigned_end }}">
           {{ row.usage_days_left }} days left
         </span>
@@ -159,20 +161,20 @@
         {% endif %}
       </td>
 
-      <td class="py-2">
+      <td role="cell" data-label="Status" class="py-2">
         {% if not row.is_active %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-base-300 text-base-content/60">Inactive</span>
+        <span class="record-table-status">Inactive</span>
         {% elif row.locked_until %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-warning/10 text-warning whitespace-nowrap"
+        <span class="record-table-status record-table-status-warning"
               data-tooltip="{% if row.locked_until == INDEFINITE_LOCK_UNTIL %}Locked indefinitely by an administrator{% else %}Locked until {{ row.locked_until }}{% endif %}">
           Locked{% if row.locked_until == INDEFINITE_LOCK_UNTIL %} &infin;{% endif %}
         </span>
         {% else %}
-        <span class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-medium bg-success/10 text-success">Active</span>
+        <span class="record-table-status record-table-status-success">Active</span>
         {% endif %}
       </td>
 
-      <td class="py-2 text-right">
+      <td role="cell" data-label="Actions" class="py-2 text-right">
         <div class="dropdown dropdown-end">
           <label tabindex="0" class="btn btn-ghost btn-xs btn-circle" role="button" data-tooltip="More actions"
                  aria-label="Row actions for {{ full_name(row.first_name, row.last_name, row.middle_name, row.suffix) }}">
@@ -245,8 +247,8 @@
 
     </tr>
     {% else %}
-    <tr>
-      <td colspan="10" class="py-12 text-center text-sm text-base-content/50">
+    <tr role="row">
+      <td role="cell" colspan="10" class="py-12 text-center text-sm text-base-content/50">
         No staff accounts match these filters.
         <div>{{ empty_reset() }}</div>
       </td>
@@ -256,7 +258,7 @@
 </table>
 
 <!-- Pagination footer -->
-<div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-base-300">
+<div class="list-pagination flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-base-300">
 
   <div class="flex items-center gap-2 text-sm text-base-content/60">
     <select class="select select-bordered select-xs"
@@ -276,7 +278,7 @@
     <span class="whitespace-nowrap">Items per page</span>
     <span class="text-base-content/40">&middot;</span>
     <span class="whitespace-nowrap">
-      {% if total_count == 0 %}0{% else %}{{ offset + 1 }}-{{ [offset + limit, total_count] | min }}{% endif %}
+      {% if offset >= total_count %}0{% else %}{{ offset + 1 }}-{{ [offset + limit, total_count] | min }}{% endif %}
       of {{ total_count }} items
     </span>
   </div>
@@ -296,14 +298,9 @@
     <nav aria-label="Pagination" class="flex items-center gap-1">
       {% set current_page = (offset // limit) + 1 %}
       {% set total_pages = ((total_count - 1) // limit) + 1 if total_count > 0 else 1 %}
-      {% set page_set = [] %}
-      {% for p in range(1, total_pages + 1) %}
-        {% if p == 1 or p == total_pages or (p >= current_page - 1 and p <= current_page + 1) %}
-          {% set _ = page_set.append(p) %}
-        {% endif %}
-      {% endfor %}
       {% set ns = namespace(prev=0) %}
-      {% for p in page_set %}
+      {% set pages = [1, current_page - 1, current_page, current_page + 1, total_pages] %}
+      {% for p in pages | unique if 1 <= p <= total_pages %}
         {% if ns.prev != 0 and p - ns.prev > 1 %}
         <span class="px-1 text-base-content/40 select-none" aria-hidden="true">&hellip;</span>
         {% endif %}

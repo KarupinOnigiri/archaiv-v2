@@ -555,6 +555,36 @@ def test_browse_reservable_assets_filters_by_query(as_admin, conn, asset_id, cat
     assert other_id not in ids
 
 
+def test_reservation_pagination_with_mine_filter(as_admin, conn, asset_id, member_id, tool_keeper_id):
+    enable_reservations(conn)
+    client, _, admin_id = as_admin
+    for day in range(1, 13):
+        start = date.today() + timedelta(days=day)
+        conn.execute(
+            "INSERT INTO reservations(asset_id, member_id, staff_id, start_at, end_at) VALUES (?, ?, ?, ?, ?)",
+            (asset_id, member_id, admin_id if day <= 11 else tool_keeper_id, f"{start} 09:00:00", f"{start} 10:00:00"),
+        )
+    conn.commit()
+    response = client.get(
+        "/api/v1/reservations?status=scheduled&mine=1&limit=10&offset=10",
+        headers={"HX-Request": "true"},
+    )
+    assert response.status_code == 200
+    html = " ".join(response.get_data(as_text=True).split())
+    assert "11-11 of 11" in html
+    assert 'aria-current="page" aria-label="Page 2"' in html
+    assert 'hx-include="#reservations-status-filter, #reservations-mine-filter"' in html
+
+
+def test_reservation_pagination_omits_admin_filter_for_keeper(as_tool_keeper, conn):
+    enable_reservations(conn)
+    client, _, _ = as_tool_keeper
+    response = client.get("/api/v1/reservations", headers={"HX-Request": "true"})
+    assert response.status_code == 200
+    assert b'hx-include="#reservations-status-filter"' in response.data
+    assert b"#reservations-mine-filter" not in response.data
+
+
 def test_reservations_page_renders_new_reservation_button(as_admin, conn):
     """Full-page render sanity check - catches Jinja errors in the button
     markup/shortcut that a JSON-only test wouldn't."""

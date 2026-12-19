@@ -2,7 +2,7 @@
 <!-- table-fixed + explicit colgroup so columns don't shift width between
      requests as row content changes length - reads as the table "jumping"
      otherwise. -->
-<table class="table table-sm w-full table-fixed" data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
+<table role="table" aria-label="Activity log" class="table adaptive-list activity-table table-sm w-full table-fixed" data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
   <colgroup>
     <col style="width: 15%">
     <col style="width: 13%">
@@ -10,40 +10,41 @@
     <col style="width: 14%">
     <col style="width: 42%">
   </colgroup>
-  <thead>
-    <tr class="text-xs text-base-content/50">
-      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">WHEN</th>
-      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">STAFF</th>
-      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">ACTION</th>
-      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">TARGET</th>
-      <th class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">DETAILS</th>
+  <thead role="rowgroup">
+    <tr role="row" class="text-xs text-base-content/50">
+      <th role="columnheader" scope="col" class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">WHEN</th>
+      <th role="columnheader" scope="col" class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">STAFF</th>
+      <th role="columnheader" scope="col" class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">ACTION</th>
+      <th role="columnheader" scope="col" class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">TARGET</th>
+      <th role="columnheader" scope="col" class="py-2 sticky top-0 z-10 bg-base-100 border-b border-base-300">DETAILS</th>
     </tr>
   </thead>
-  <tbody>
+  <tbody role="rowgroup">
     {% for log in logs %}
     {# openAuditLogDetail (audit_log.html) reads its data off this row's
        own dataset, so the modal needs no second request. Separate data-*
        attributes (not one JSON blob) so Jinja's autoescaping covers each
        value - details/action can contain arbitrary staff-entered text. #}
     {% set staff_display_name = full_name(log.staff_first_name, log.staff_last_name, log.staff_middle_name, log.staff_suffix) or log.staff_username or 'System' %}
-    <tr class="border-t border-base-200 hover:bg-base-200/40 cursor-pointer transition-colors"
+    <tr role="row" class="border-t border-base-200 hover:bg-base-200/40 cursor-pointer transition-colors"
         data-when="{{ log.created_at | format_date }}"
         data-staff="{{ staff_display_name }}"
         data-action="{{ log.action.replace('_', ' ') }}"
         data-target="{% if log.target_name %}{{ log.target_table | humanize }}: {{ log.target_name }}{% elif log.target_table %}{{ log.target_table }}{% if log.target_id %} #{{ log.target_id }}{% endif %}{% else %}-{% endif %}"
         data-details="{{ log.details or '-' }}"
+        tabindex="0" onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }"
         onclick="openAuditLogDetail(this)">
-      <td class="py-2 text-sm whitespace-nowrap truncate">{{ log.created_at | format_date }}</td>
+      <td role="cell" data-label="When" class="py-2 text-sm whitespace-nowrap truncate">{{ log.created_at | format_date }}</td>
       <!-- staff_id is NULL for actions no human triggered (overdue sweeps,
            stale session cleanup, etc). "System" makes that explicit instead
            of reading as a missing/broken value. Full name (via the linked
            members row), not username - easier to recognize at a glance,
            matches how staff are identified everywhere else in the app. -->
-      <td class="py-2 text-sm truncate">{{ staff_display_name }}</td>
-      <td class="py-2 text-sm truncate">
+      <td role="cell" data-label="Staff" class="py-2 text-sm truncate">{{ staff_display_name }}</td>
+      <td role="cell" data-label="Action" class="py-2 text-sm truncate">
         <span class="px-2 py-0.5 rounded-full bg-base-200 text-xs">{{ log.action.replace('_', ' ') }}</span>
       </td>
-      <td class="py-2 text-sm text-base-content/70 truncate">
+      <td role="cell" data-label="Target" class="py-2 text-sm text-base-content/70 truncate">
         {% if log.target_name %}
         <span class="text-base-content/40">{{ log.target_table | humanize }}:</span> {{ log.target_name }}
         {% elif log.target_table %}
@@ -52,11 +53,11 @@
         -
         {% endif %}
       </td>
-      <td class="py-2 text-sm text-base-content/70 truncate" title="{{ log.details or '' }}">{{ log.details or "-" }}</td>
+      <td role="cell" data-label="Details" class="py-2 text-sm text-base-content/70 truncate" title="{{ log.details or '' }}">{{ log.details or "-" }}</td>
     </tr>
     {% else %}
-    <tr>
-      <td colspan="5" class="py-16 text-center text-sm text-base-content/50">No activity matches these filters.
+    <tr role="row">
+      <td role="cell" colspan="5" class="py-16 text-center text-sm text-base-content/50">No activity matches these filters.
         <div>{{ empty_reset() }}</div>
       </td>
     </tr>
@@ -66,7 +67,7 @@
 
 <!-- Pagination footer - same numbered-with-ellipsis pattern as assets/
      members/staff/transactions/notifications. -->
-<div class="flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-base-300">
+<div class="list-pagination flex flex-wrap items-center justify-between gap-3 pt-4 mt-2 border-t border-base-300">
 
   <div class="flex items-center gap-2 text-sm text-base-content/60">
     <select class="select select-bordered select-xs"
@@ -87,7 +88,7 @@
     <span class="whitespace-nowrap">Items per page</span>
     <span class="text-base-content/40">&middot;</span>
     <span class="whitespace-nowrap">
-      {% if total_count == 0 %}0{% else %}{{ offset + 1 }}-{{ [offset + limit, total_count] | min }}{% endif %}
+      {% if offset >= total_count %}0{% else %}{{ offset + 1 }}-{{ [offset + limit, total_count] | min }}{% endif %}
       of {{ total_count }}
     </span>
   </div>
@@ -107,14 +108,9 @@
     <nav aria-label="Pagination" class="flex items-center gap-1">
       {% set current_page = (offset // limit) + 1 %}
       {% set total_pages = ((total_count - 1) // limit) + 1 if total_count > 0 else 1 %}
-      {% set page_set = [] %}
-      {% for p in range(1, total_pages + 1) %}
-        {% if p == 1 or p == total_pages or (p >= current_page - 1 and p <= current_page + 1) %}
-          {% set _ = page_set.append(p) %}
-        {% endif %}
-      {% endfor %}
       {% set ns = namespace(prev=0) %}
-      {% for p in page_set %}
+      {% set pages = [1, current_page - 1, current_page, current_page + 1, total_pages] %}
+      {% for p in pages | unique if 1 <= p <= total_pages %}
         {% if ns.prev != 0 and p - ns.prev > 1 %}
         <span class="px-1 text-base-content/40 select-none" aria-hidden="true">&hellip;</span>
         {% endif %}

@@ -20,11 +20,11 @@
   </div>
 
   <div class="bg-base-100 rounded-xl border border-panel p-5">
-    <div class="filter-toolbar-with-reset flex flex-wrap items-center gap-3 mb-5">
+    <div class="filter-toolbar-with-reset compact-filter-toolbar flex flex-wrap items-center gap-3 mb-5">
       <button type="button" id="refresh-reservations-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list (Alt+R)" aria-label="Refresh reservations list" onclick="refreshReservationsTable()">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       </button>
-      <select id="reservations-status-filter" name="status" class="select select-bordered select-sm w-40"
+      <select id="reservations-status-filter" aria-label="Reservation status" name="status" class="select select-bordered select-sm w-40"
               hx-get="/api/v1/reservations" hx-trigger="change" hx-target="#reservations-table-container" hx-swap="innerHTML"
               {% if staff.role in ["admin", "in_charge"] %}hx-include="#reservations-mine-filter"{% endif %}
               hx-vals='{"limit": {{ limit }}, "offset": 0}'>
@@ -46,7 +46,7 @@
       {{ reset_filters('reservations-reset-filters-btn', 'resetReservationFilters()', 'reservations-reset-filters-count') }}
     </div>
 
-    {{ result_count('reservations-table-container') }}
+    {{ result_count('reservations-table-container', True) }}
     <div id="reservations-table-container" data-reset-filters="reservations-reset-filters-btn"
          hx-get="/api/v1/reservations"
          hx-trigger="load, reservations-refreshed from:body"
@@ -102,6 +102,20 @@ function resetReservationFilters() {
 document.getElementById('reservations-status-filter').addEventListener('change', updateReservationReset);
 document.getElementById('reservations-mine-filter')?.addEventListener('change', updateReservationReset);
 updateReservationReset();
+
+// Keep the selected page size on filter changes and the current offset on refresh.
+window.pageAfterSwapHandler = function (event) {
+  const container = event.detail.target;
+  if (container.id !== 'reservations-table-container') return;
+  const table = container.querySelector('table[data-limit]');
+  if (!table) return;
+  const limit = Number(table.dataset.limit);
+  const offset = Number(table.dataset.offset);
+  container.setAttribute('hx-vals', JSON.stringify({ limit, offset }));
+  for (const filter of document.querySelectorAll('#reservations-status-filter, #reservations-mine-filter')) {
+    filter.setAttribute('hx-vals', JSON.stringify({ limit, offset: 0 }));
+  }
+};
 
 window.pageKeydownHandler = function (e) {
   // Alt+N - open "New Reservation", same shortcut Assets/Members/Staff use

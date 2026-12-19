@@ -758,7 +758,7 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   min-width: 46rem;
 }
 
-/* The three list pages with compact toolbars also fit tablet-width windows. */
+/* Pages with compact toolbars also fit tablet-width windows. */
 @media (48rem <= width < 64rem) {
   body:has(#main-content .compact-filter-toolbar) > .app-size-notice {
     display: none;
@@ -875,6 +875,117 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
 .record-table-status-info { --record-status-color: var(--color-info); }
 .record-table-status-warning { --record-status-color: var(--color-warning); }
 .record-table-status-error { --record-status-color: var(--color-error); }
+.record-table-status-primary { --record-status-color: var(--color-primary); }
+
+.list-pagination > div, .list-pagination nav {
+  flex-wrap: wrap;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, var(--color-base-content) 78%, var(--color-base-100));
+}
+
+.list-pagination .btn, .list-pagination select {
+  min-height: 2rem;
+  min-width: 2rem;
+}
+
+.list-pagination select {
+  width: 5rem;
+  flex: none;
+}
+
+.list-pagination .btn {
+  width: auto;
+  padding-inline: .375rem;
+}
+
+.list-pagination [aria-current="page"] {
+  background: var(--color-primary);
+  color: var(--color-primary-content);
+  font-weight: 700;
+}
+
+[data-reset-filters]:has(> .adaptive-list) {
+  container-type: inline-size;
+}
+
+.adaptive-list thead th, .adaptive-list td[data-label] {
+  padding: .625rem .5rem;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.adaptive-list thead th {
+  font-size: .6875rem;
+  font-weight: 650;
+  letter-spacing: .04em;
+}
+
+.adaptive-list tbody tr:has(> td[data-label]) {
+  height: 3rem;
+  border-bottom: 1px solid var(--color-base-200);
+}
+
+.adaptive-list tbody tr:is(:hover, :focus-within, :has(input:checked)) {
+  background: color-mix(in oklab, var(--color-primary) 6%, var(--color-base-100));
+}
+
+/* Reflow records based on usable space after the sidebar. Retain header
+   controls for sorting and selecting the visible page. */
+@container (max-width: 58rem) {
+  .adaptive-list, .adaptive-list thead, .adaptive-list tbody {
+    display: block;
+  }
+  .adaptive-list colgroup { display: none; }
+  .adaptive-list thead tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .adaptive-list thead th { position: static; border: 0; }
+  .adaptive-list th:not(:has(button, input)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    padding: 0;
+  }
+  .adaptive-list tbody tr:has(> td[data-label]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .625rem 1rem;
+    align-items: center;
+    height: auto;
+    padding: .875rem .5rem;
+  }
+  .adaptive-list td[data-label], .adaptive-list td .truncate {
+    min-width: 0;
+    max-width: none;
+    padding: 0;
+    white-space: normal;
+    overflow: visible;
+  }
+  .adaptive-list td[data-label] { border-bottom: 0; }
+  .activity-table td[data-label="Details"] { grid-column: 1 / -1; }
+  .adaptive-list td[data-label]:not([data-label="Select"], [data-label="Actions"], [data-label="Status"])::before {
+    content: attr(data-label);
+    display: block;
+    font-size: .6875rem;
+    font-weight: 600;
+    color: color-mix(in oklab, var(--color-base-content) 75%, var(--color-base-100));
+  }
+  .adaptive-list td[data-label="Status"] {
+    grid-area: 1 / 2;
+    text-align: end;
+  }
+  .directory-table td[data-label="Select"] {
+    grid-area: 1 / 2;
+    justify-self: end;
+    z-index: 1;
+  }
+  .directory-table td[data-label="Status"] { padding-right: 2rem; }
+  .adaptive-list td[data-label="Actions"] { grid-column: 1 / -1; }
+}
 
 .record-table-actions {
   display: flex;
