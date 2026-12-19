@@ -7,10 +7,8 @@ error (JSON o redirect).
 staff.rfid_pin_hash's name is a leftover from when RFID+PIN was the
 quick-login method - that login route (routes/auth.py:login_rfid) has
 since been removed entirely in favor of barcode+PIN below, which reuses
-the same column rather than adding a new one. find_admin_for_rfid_login()
-also still reads staff.rfid_id, but that one stays genuinely relevant -
-it's how the Master Key Card deactivation flow (routes/monitoring.py)
-identifies which admin tapped their card, unrelated to login PINs.
+the same column rather than adding a new one. The separate staff.rfid_id
+field identifies registered alarm key cards in monitoring_service.
 
 Convention: `(data, error)` - `error` None kung malampuson, o
 `(payload_dict, status)` tuple kung napakyas.
@@ -28,7 +26,6 @@ from services.settings_service import (
     INDEFINITE_LOCK_UNTIL,
 )
 from utils.logger import log_action
-from utils.validators import decimal_scan_hex_suffix
 
 
 def check_existing_session_conflict(conn, token):
@@ -105,36 +102,8 @@ def find_staff_for_login(conn, username, barcode_id):
     ).fetchone()
 
 
-def find_admin_for_rfid_login(conn, rfid_id):
-    """Pangitaon ang admin base sa rfid_id - dili na para sa RFID+PIN login
-    flow (gikuha na, gipulihan sa Barcode+PIN - see templates/login.html's
-    comment), kani nga function nabilin lang kay gigamit gihapon sa
-    routes/monitoring.py's deactivate_rfid_alarm(): i-identify kang
-    kinsang admin ang nag-tap sa Master Key Card sa tool room's HF/NFC
-    reader para ma-clear ang active alarm.
-
-    Returns: sqlite3.Row o None."""
-    # Some readers set to type scans as keyboard input only type the decimal
-    # value of an EPC's last 3 bytes, not the full hex ID - see
-    # decimal_scan_hex_suffix()'s docstring. That extra LIKE branch is a
-    # harmless no-op when rfid_id isn't a plausible decimal scan.
-    return conn.execute(
-        """
-        SELECT staff.*, members.first_name, members.last_name, members.middle_name, members.suffix
-        FROM staff
-        JOIN members ON staff.member_id = members.id
-        WHERE (UPPER(staff.rfid_id) = UPPER(?) OR UPPER(staff.rfid_id) LIKE '%' || ?) AND staff.role = 'admin'
-        """,
-        (rfid_id, decimal_scan_hex_suffix(rfid_id)),
-    ).fetchone()
-
-
 def find_staff_for_barcode_pin_login(conn, barcode_id):
-    """Pareho ka porma sa find_admin_for_rfid_login, apan base sa
-    barcode_id ug bukas sa TANANG role, dili admin ra - kini ang tinuod
-    nga gigamit karon sa login page.
-
-    Returns: sqlite3.Row o None."""
+    """Look up staff in any role by member barcode for barcode + PIN login."""
     return conn.execute(
         """
         SELECT staff.*, members.first_name, members.last_name, members.middle_name, members.suffix

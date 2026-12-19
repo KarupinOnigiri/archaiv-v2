@@ -10,7 +10,7 @@ Runs three background loops for the lifetime of the process:
       energized immediately without waiting for that RSSI follow-up.
   2. master_key_reader.watch_for_taps() - the HF/NFC Reader/Writer. Each
      card tap is POSTed to /api/v1/rfid-events/deactivate; only if the app
-     confirms the card belongs to an admin AND an alarm was actually active
+     confirms the card belongs to an active Admin or In Charge and an alarm was actually active
      does the relay get de-energized.
   3. _sync_alarm_relay() - polls the app's public /api/v1/monitoring/
      alarm-status endpoint every config.ALARM_SYNC_POLL_SECONDS and keeps

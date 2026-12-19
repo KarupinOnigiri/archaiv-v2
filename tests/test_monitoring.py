@@ -54,7 +54,7 @@ def test_alarm_banner_shows_detection_time_and_role_allowed_action(
     login_as(second_client, conn, tool_keeper_id)
     banner = second_client.get(url).get_data(as_text=True)
     assert "DEMO-EXIT-TAG" in banner
-    assert "Master Key Card" in banner
+    assert "Tap a registered Admin or In Charge key card" in banner
     assert "Dismiss with password" not in banner
 
 
@@ -604,27 +604,63 @@ def test_deactivate_clears_active_alarms(client, conn, admin_id, asset_id, monke
     assert row["deactivated_by"] == admin_id
 
 
-def test_deactivate_rejects_card_not_registered_to_an_admin(client, conn, monkeypatch):
+def test_deactivate_rejects_unregistered_card(client, conn, monkeypatch):
     monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
     enable_monitoring(conn)
     resp = deactivate(client, "NO-SUCH-CARD")
     assert resp.status_code == 404
 
 
-def test_deactivate_rejects_a_non_admin_staff_card(
-    client, conn, in_charge_id, monkeypatch
+def test_admin_can_assign_an_in_charge_card_that_clears_an_alarm(
+    as_admin, conn, in_charge_id, asset_id, monkeypatch
 ):
-    """find_admin_for_rfid_login (services/login_service.py) only matches
-    role='admin' - an in_charge's own card shouldn't be able to clear an
-    alarm, matching the thesis's "Admin's Master Key Card" requirement."""
+    client, csrf, _ = as_admin
+    monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
+    enable_monitoring(conn)
+    resp = client.post(
+        f"/api/v1/staff/{in_charge_id}/edit",
+        json={"rfid_id": "IN-CHARGE-CARD"},
+        headers={"X-CSRF-Token": csrf},
+    )
+    assert resp.status_code == 200, resp.get_json()
+    conn.execute("UPDATE assets SET rfid_id = 'IN-CHARGE-TEST-ASSET' WHERE id = ?", (asset_id,))
+    conn.commit()
+    record_event(client, "IN-CHARGE-TEST-ASSET")
+
+    resp = deactivate(client, "IN-CHARGE-CARD")
+    assert resp.status_code == 200
+    assert resp.get_json()["deactivated_count"] == 1
+    event = conn.execute(
+        "SELECT alarm_deactivated_at, deactivated_by FROM rfid_events WHERE rfid_tag_scanned = ?",
+        ("IN-CHARGE-TEST-ASSET",),
+    ).fetchone()
+    assert event["alarm_deactivated_at"] is not None
+    assert event["deactivated_by"] == in_charge_id
+
+
+def test_deactivate_rejects_tool_keeper_card(
+    client, conn, tool_keeper_id, asset_id, monkeypatch
+):
+    monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
+    enable_monitoring(conn)
+    conn.execute("UPDATE staff SET rfid_id = 'TOOL-KEEPER-CARD' WHERE id = ?", (tool_keeper_id,))
+    conn.execute("UPDATE assets SET rfid_id = 'TOOL-KEEPER-TEST-ASSET' WHERE id = ?", (asset_id,))
+    conn.commit()
+    record_event(client, "TOOL-KEEPER-TEST-ASSET")
+
+    assert deactivate(client, "TOOL-KEEPER-CARD").status_code == 404
+    assert monitoring_service.get_alarm_status(conn)["active"] is True
+
+
+def test_deactivate_rejects_inactive_in_charge_card(client, conn, in_charge_id, monkeypatch):
     monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
     enable_monitoring(conn)
     conn.execute(
-        "UPDATE staff SET rfid_id = 'IN-CHARGE-CARD' WHERE id = ?", (in_charge_id,)
+        "UPDATE staff SET rfid_id = 'INACTIVE-IN-CHARGE-CARD', is_active = 0 WHERE id = ?",
+        (in_charge_id,),
     )
     conn.commit()
-    resp = deactivate(client, "IN-CHARGE-CARD")
-    assert resp.status_code == 404
+    assert deactivate(client, "INACTIVE-IN-CHARGE-CARD").status_code == 404
 
 
 def test_deactivate_with_no_active_alarm_is_a_no_op(

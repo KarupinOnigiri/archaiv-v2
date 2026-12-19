@@ -143,7 +143,7 @@ def deactivate_alarm(rfid_id):
 
     if response.status_code == 404:
         logger.warning(
-            f"Card tapped ({rfid_id}) is not registered to an admin account - alarm left active."
+            f"Card tapped ({rfid_id}) is not registered to an active Admin or In Charge account - alarm left active."
         )
         return None
 

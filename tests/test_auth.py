@@ -300,10 +300,8 @@ def test_correct_password_resets_failed_attempt_counter(client, conn, department
 # # # BARCODE + PIN LOGIN (opt-in, every role) ------------------------------
 #
 # The admin-only "RFID + PIN LOGIN" test block that used to sit here was
-# deleted along with that whole login route (routes/auth.py:login_rfid) -
-# find_admin_for_rfid_login()'s admin-role filtering is still covered, just
-# via its one remaining caller: tests/test_monitoring.py's
-# test_deactivate_rejects_a_non_admin_staff_card.
+# deleted along with that whole login route (routes/auth.py:login_rfid).
+# Alarm key card permissions are covered in tests/test_monitoring.py.
 
 
 def test_barcode_pin_login_succeeds_when_enabled(client, conn, department_id):

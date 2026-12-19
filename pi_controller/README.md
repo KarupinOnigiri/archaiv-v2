@@ -15,7 +15,7 @@ HTTP endpoints (`routes/monitoring.py` in the main app):
   reports the strongest RSSI sample observed for that event. This is
   best-effort and does not delay detection or alarm activation.
 - `POST /api/v1/rfid-events/deactivate` - reports a Master Key Card tap.
-  The application confirms the card belongs to an admin and clears the
+  The application confirms the card belongs to an active Admin or In Charge and clears the
   alarm state; only then does this controller de-energize the relay.
 - `GET /api/v1/monitoring/alarm-status` - polled every
   `ALARM_SYNC_POLL_SECONDS` to keep the relay in sync with the

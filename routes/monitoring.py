@@ -15,7 +15,7 @@ from flask import Blueprint, jsonify, g, request, render_template, make_response
 from werkzeug.security import check_password_hash
 
 from database import get_db_connection, get_json_or_error
-from services import monitoring_service, monitoring_stats_service, login_service
+from services import monitoring_service, monitoring_stats_service
 from services.auth_service import roles_required, feature_required, require_session
 from services.settings_service import is_feature_enabled, get_feature_label
 from utils.validators import parse_pagination_params
@@ -513,15 +513,7 @@ def record_alarm_relay_timing(event_id):
 @monitoring_bp.route("/rfid-events/deactivate", methods=["POST"])
 @limiter.limit("10 per minute")
 def deactivate_rfid_alarm():
-    """POST - gi-call sa Pi's HF/NFC handler kung mo-tap ang Admin sa Master
-    Key Card sa tool room - mao ra ni nga paagi para ma-clear ang active
-    alarm. Identifies the Admin same way sa workstation RFID login
-    (staff.rfid_id, role='admin'); walay software-only "deactivate" button
-    sa browser UI, by design.
-
-    Tighter than record_rfid_event's 60/min - a real tap only ever
-    happens as one deliberate admin action, not a burst, so this matches
-    the same "single deliberate action" limit login() itself uses."""
+    """Handle a registered alarm key card tap reported by the Pi's HF/NFC reader."""
     key_error = _listener_key_error()
     if key_error:
         return key_error
@@ -544,10 +536,10 @@ def deactivate_rfid_alarm():
 
     conn = get_db_connection()
     try:
-        admin = login_service.find_admin_for_rfid_login(conn, rfid_id)
-        if admin is None:
-            return jsonify({"error": "Card is not registered to an admin account"}), 404
-        result, error = monitoring_service.deactivate_active_alarms(conn, admin["id"])
+        staff = monitoring_service.find_alarm_card_holder(conn, rfid_id)
+        if staff is None:
+            return jsonify({"error": "Card is not registered to an active Admin or In Charge account"}), 404
+        result, error = monitoring_service.deactivate_active_alarms(conn, staff["id"])
     finally:
         conn.close()
 
