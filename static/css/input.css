@@ -563,10 +563,103 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   container-type: inline-size;
 }
 
+.page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  min-height: 2.25rem;
+}
+
+.page-heading h1 {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+
+.page-heading > .flex {
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.page-heading .btn {
+  min-height: 2.25rem;
+  font-weight: 600;
+  gap: .5rem;
+}
+
+.page-heading .btn-square {
+  width: 2.25rem;
+}
+
+.page-heading .btn:not(.join-item) {
+  border-radius: .625rem;
+}
+
+.page-heading .btn-outline:not(.btn-error, :hover, :active, :disabled) {
+  color: var(--color-base-content);
+  border-color: var(--color-panel-border);
+  background: var(--color-base-100);
+}
+
 @container (width < 42rem) {
-  .worklist-page-header {
+  .page-heading {
     flex-direction: column;
+    align-items: flex-start;
   }
+}
+
+#sidebar-nav .nav-group-label p,
+#dash-header-subtitle,
+#content-header > div:first-child a[href]:not(:hover),
+.page-heading > div > p {
+  color: color-mix(in oklab, var(--color-base-content) 76%, var(--color-base-100));
+}
+
+#sidebar-nav .sidebar-link-active {
+  position: relative;
+  font-weight: 650;
+}
+
+#content-header [data-tooltip="Notifications"][aria-current] {
+  background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
+}
+
+#content-header [data-tooltip="Notifications"][aria-current] svg {
+  color: var(--color-primary);
+}
+
+#sidebar-nav .sidebar-link-active::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: .25rem;
+  height: 55%;
+  width: .1875rem;
+  background: currentColor;
+  border-radius: 1rem;
+}
+
+#sidebar-nav .sidebar-link:focus-visible,
+.page-heading .btn:focus-visible {
+  outline: 2px solid var(--color-base-content);
+  outline-offset: 2px;
+}
+
+.search-group-title {
+  padding: .5rem .75rem .25rem;
+  font-size: .75rem;
+  line-height: 1rem;
+  font-weight: 700;
+  letter-spacing: .055em;
+  text-transform: uppercase;
+  color: color-mix(in oklab, var(--color-base-content) 78%, var(--color-base-100));
+}
+
+#global-search-results .global-search-result:is(:focus-visible, .global-search-result-active) {
+  background: color-mix(in oklab, var(--color-primary) 12%, var(--color-base-100));
+  box-shadow: inset 3px 0 var(--color-primary);
+  outline-offset: -2px;
 }
 
 .filter-search input {

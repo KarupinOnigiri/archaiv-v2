@@ -5,7 +5,7 @@
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
 
   <!-- Page header -->
-  <div class="flex flex-wrap items-start justify-between gap-4">
+  <div class="page-heading">
     <div>
       <h1 class="text-2xl font-bold">Notifications</h1>
       
@@ -14,7 +14,7 @@
       <button type="button" id="clear-selected-notifs-btn" class="btn btn-outline btn-error btn-sm hidden" onclick="clearSelectedNotifications()">
         Clear selected (<span id="clear-selected-notifs-count">0</span>)
       </button>
-      <button type="button" id="mark-all-read-btn" class="btn btn-outline btn-sm" data-tooltip="Mark all as read (Alt+A)" onclick="markAllNotificationsRead()">
+      <button type="button" id="mark-all-read-btn" class="btn btn-primary btn-sm" data-tooltip="Mark all as read (Alt+A)" onclick="markAllNotificationsRead()">
         Mark all as read
       </button>
     </div>

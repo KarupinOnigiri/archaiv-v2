@@ -34,13 +34,13 @@
    repeating a growing "{% if a or b or c %}" chain at every step. #}
 {%- if query | length >= 2 %}
 {% if not quick_actions and not settings and not account_actions and not pages and not assets and not members and not staff_results %}
-<div class="px-4 py-6 text-sm text-base-content/50 text-center">No matches for &quot;{{ query }}&quot;</div>
+<div class="px-4 py-6 text-sm table-secondary text-center">No matches for &quot;{{ query }}&quot;</div>
 {% else %}
 <div class="py-2">
   {% set ns = namespace(shown=False) %}
 
   {% if quick_actions %}
-  <p class="px-3 pt-1 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase">Quick Actions</p>
+  <p class="search-group-title">Quick Actions</p>
   {% for qa in quick_actions %}
   <div class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors"
        role="button" tabindex="0"
@@ -58,7 +58,7 @@
   {% endif %}
 
   {% if settings %}
-  <p class="px-3 pt-2 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Settings</p>
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Settings</p>
   {% for s in settings %}
   <div class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors"
        role="button" tabindex="0"
@@ -75,7 +75,7 @@
   {% endif %}
 
   {% if account_actions %}
-  <p class="px-3 pt-2 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Account</p>
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Account</p>
   {% for aa in account_actions %}
   <div class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors"
        role="button" tabindex="0"
@@ -91,7 +91,7 @@
   {% endif %}
 
   {% if pages %}
-  <p class="px-3 pt-2 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Pages</p>
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Pages</p>
   {% for p in pages %}
   <a href="{{ p.href }}" class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors">
     <span class="w-8 h-8 rounded-lg bg-base-200 text-base-content/60 flex items-center justify-center shrink-0">
@@ -104,7 +104,7 @@
   {% endif %}
 
   {% if assets %}
-  <p class="px-3 pt-2 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Inventory</p>
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Inventory</p>
   {% for a in assets %}
   <div class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors"
        role="button" tabindex="0"
@@ -116,7 +116,7 @@
     </span>
     <div class="min-w-0 flex-1">
       <p class="text-sm font-medium truncate">{{ a.name }}</p>
-      <p class="text-xs text-base-content/40 truncate">{{ a.asset_id }}{% if a.barcode_id %} &middot; {{ a.barcode_id }}{% endif %}</p>
+      <p class="text-xs table-secondary truncate">{{ a.asset_id }}{% if a.barcode_id %} &middot; {{ a.barcode_id }}{% endif %}</p>
     </div>
     <span class="px-2 py-0.5 rounded-full text-[10px] font-medium shrink-0
       {% if a.status == 'available' %}bg-success/15 text-success
@@ -129,7 +129,7 @@
   {% endif %}
 
   {% if members %}
-  <p class="px-3 pt-2 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Members</p>
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Members</p>
   {% for m in members %}
   <div class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors"
        role="button" tabindex="0"
@@ -141,7 +141,7 @@
     </span>
     <div class="min-w-0 flex-1">
       <p class="text-sm font-medium truncate">{{ m.full_name }}</p>
-      <p class="text-xs text-base-content/40 truncate">{{ m.member_code }}{% if m.barcode_id %} &middot; {{ m.barcode_id }}{% endif %}</p>
+      <p class="text-xs table-secondary truncate">{{ m.member_code }}{% if m.barcode_id %} &middot; {{ m.barcode_id }}{% endif %}</p>
     </div>
     {% if m.is_restricted %}
     <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-error/15 text-error shrink-0">Restricted</span>
@@ -152,7 +152,7 @@
   {% endif %}
 
   {% if staff_results %}
-  <p class="px-3 pt-2 pb-1 text-[10px] font-bold tracking-wide text-base-content/40 uppercase {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Staff</p>
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Staff</p>
   {% for s in staff_results %}
   <div class="global-search-result flex items-center gap-3 px-3 py-2 hover:bg-base-200 cursor-pointer transition-colors"
        role="button" tabindex="0"
@@ -164,7 +164,7 @@
     </span>
     <div class="min-w-0 flex-1">
       <p class="text-sm font-medium truncate">{{ s.full_name }}</p>
-      <p class="text-xs text-base-content/40 truncate">@{{ s.username }} &middot; {{ s.role | capitalize }}</p>
+      <p class="text-xs table-secondary truncate">@{{ s.username }} &middot; {{ s.role | capitalize }}</p>
     </div>
   </div>
   {% endfor %}

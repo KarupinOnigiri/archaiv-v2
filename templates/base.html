@@ -154,8 +154,8 @@
   .sidebar-collapsed-badge {
     display: none;
   }
-  #sidebar.collapsed .sidebar-collapsed-badge,
-  html.sidebar-collapsed-init #sidebar .sidebar-collapsed-badge {
+  #sidebar.collapsed .sidebar-collapsed-badge:not(.hidden),
+  html.sidebar-collapsed-init #sidebar .sidebar-collapsed-badge:not(.hidden) {
     display: flex;
   }
   /* The toggle button is also a .sidebar-label (rule above), but rather
@@ -379,7 +379,7 @@
   }
   html[data-theme="tesda"][data-sidebar="dark"] .sidebar-link-inactive,
   html[data-theme="tesda-dark"] .sidebar-link-inactive {
-    color: color-mix(in oklab, var(--color-base-content) 55%, transparent);
+    color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
   }
 
   /* Global search results dropdown - a small fade/slide-in replayed by ui.js
@@ -812,13 +812,7 @@
              with it. items-end + the label's own pb-1 keeps the same
              visual baseline this used to get from plain div padding. -->
         <div class="nav-group-label {% if text != "Operations" %}border-t border-base-200{% endif %} px-3 flex items-end">
-          <!-- text-base-content/25 - dimmed twice now (was /40, then /30,
-               now this) per repeated feedback that it should read as
-               clearly dimmer than the tab names/icons below it (those
-               stay at full/55% opacity - see .sidebar-link-inactive).
-               /20 was tried and tested too faint to read as a label at
-               all; /25 is the floor that still reads as one. -->
-          <p class="sidebar-label text-[10px] font-semibold tracking-wider text-base-content/25 uppercase leading-none pb-1">{{ text }}</p>
+          <p class="sidebar-label text-[11px] font-semibold tracking-wider uppercase leading-none pb-1">{{ text }}</p>
         </div>
         {% endmacro %}
 
@@ -833,6 +827,7 @@
         {% if href != "/requests" or feature_flags.requests %}
         {% if href != "/reports" or feature_flags.reports %}
         <a href="{{ href }}" data-tooltip="{{ tab_tooltip(label) }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS[label] }}" aria-label="{{ label }}"
+           {% if request.path == href %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == href %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="relative w-5 h-5 shrink-0 flex items-center justify-center">
@@ -869,6 +864,7 @@
         {% endif %}
         {% if label == "Borrow & Return" and staff and staff.role in ["admin", "in_charge", "tool_keeper"] and feature_flags.reservations %}
         <a href="/reservations" data-tooltip="{{ tab_tooltip('Reservations') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Reservations'] }}" aria-label="Reservations"
+           {% if request.path == '/reservations' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/reservations' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -879,6 +875,7 @@
         {% endif %}
         {% if label == "Members" and staff and staff.role == "admin" %}
         <a href="/staff" data-tooltip="{{ tab_tooltip('Staff') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Staff'] }}" aria-label="Staff"
+           {% if request.path == '/staff' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/staff' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -891,6 +888,7 @@
 
         {% if staff and staff.role in ["admin", "in_charge", "tool_keeper"] and feature_flags.monitoring %}
         <a href="/monitoring" data-tooltip="{{ tab_tooltip('Monitoring') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Monitoring'] }}" aria-label="Monitoring{% if active_alarm_count %} - alarm active{% endif %}"
+           {% if request.path == '/monitoring' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/monitoring' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="relative w-5 h-5 shrink-0 flex items-center justify-center">
@@ -914,6 +912,7 @@
 
         {% if staff and staff.role in ["admin", "in_charge", "tool_keeper"] %}
         <a href="/audit-log" data-tooltip="{{ tab_tooltip('Activity Log') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Activity Log'] }}" aria-label="Activity Log"
+           {% if request.path == '/audit-log' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/audit-log' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -927,6 +926,7 @@
 
         {% if staff and staff.role == "admin" %}
         <a href="/feedback" data-tooltip="{{ tab_tooltip('Feedback') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Feedback'] }}" aria-label="Feedback"
+           {% if request.path == '/feedback' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/feedback' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="relative w-5 h-5 shrink-0 flex items-center justify-center">
@@ -948,6 +948,7 @@
         <!-- System stays last, the usual Settings-at-the-bottom convention. in_charge sees it too (system.html hides the admin-only cards itself), tool_keeper doesn't. -->
         {% if staff and staff.role in ("admin", "in_charge") %}
         <a href="/system" data-tooltip="{{ tab_tooltip('System') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['System'] }}" aria-label="System"
+           {% if request.path == '/system' %}aria-current="page"{% elif request.path == '/barcodes' %}aria-current="location"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path in ['/system', '/barcodes'] %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="w-5 h-5 shrink-0 flex items-center justify-center">
@@ -1160,7 +1161,7 @@
                      autocomplete="off"
                      class="peer bg-transparent border-none outline-none text-sm text-base-content w-56 focus:w-96 transition-[width] duration-200 placeholder:text-base-content/40 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
                      hx-get="/api/v1/search"
-                     hx-trigger="input changed delay:300ms, focus"
+                     hx-trigger="input delay:300ms, focus[this.value.length >= 2]"
                      hx-target="#global-search-results"
                      hx-swap="innerHTML"
                      hx-sync="this:replace"
@@ -1173,7 +1174,8 @@
 
           <!-- Notifications -->
           <div class="dropdown dropdown-end">
-            <label tabindex="0" class="btn btn-ghost btn-circle btn-sm relative" data-tooltip="Notifications">
+            <label tabindex="0" class="btn btn-ghost btn-circle btn-sm relative" data-tooltip="Notifications" aria-label="Notifications"
+                   {% if request.path == '/notifications' %}aria-current="page"{% endif %}>
               <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-base-content/60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
               {% if unread_notifications_count %}
               <!-- Stays blue (bg-primary) unlike the sidebar badges - the bell has no active-tab highlight to blend into. -->
