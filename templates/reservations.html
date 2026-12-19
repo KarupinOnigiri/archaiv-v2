@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_reset_filters.html" import reset_filters %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
 
@@ -18,13 +19,13 @@
   </div>
 
   <div class="bg-base-100 rounded-xl border border-panel p-5">
-    <div class="flex flex-wrap items-center gap-3 mb-5">
+    <div class="filter-toolbar-with-reset flex flex-wrap items-center gap-3 mb-5">
       <button type="button" id="refresh-reservations-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list (Alt+R)" aria-label="Refresh reservations list" onclick="refreshReservationsTable()">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       </button>
       <select id="reservations-status-filter" name="status" class="select select-bordered select-sm w-40"
               hx-get="/api/v1/reservations" hx-trigger="change" hx-target="#reservations-table-container" hx-swap="innerHTML"
-              hx-include="#reservations-mine-filter"
+              {% if staff.role in ["admin", "in_charge"] %}hx-include="#reservations-mine-filter"{% endif %}
               hx-vals='{"limit": {{ limit }}, "offset": 0}'>
         <option value="scheduled" {% if status == 'scheduled' %}selected{% endif %}>Scheduled</option>
         <option value="fulfilled" {% if status == 'fulfilled' %}selected{% endif %}>Fulfilled</option>
@@ -41,6 +42,7 @@
         <span class="label-text text-sm">Only mine</span>
       </label>
       {% endif %}
+      {{ reset_filters('reservations-reset-filters-btn', 'resetReservationFilters()', 'reservations-reset-filters-count') }}
     </div>
 
     <div id="reservations-table-container"
@@ -48,7 +50,8 @@
          hx-trigger="load, reservations-refreshed from:body"
          hx-target="#reservations-table-container"
          hx-swap="innerHTML"
-         hx-vals='{"limit": {{ limit }}, "offset": {{ offset }}, "status": "{{ status }}", "mine": "{{ '1' if mine else '' }}"}'>
+         hx-include="#reservations-status-filter{% if staff.role in ["admin", "in_charge"] %}, #reservations-mine-filter{% endif %}"
+         hx-vals='{"limit": {{ limit }}, "offset": {{ offset }}}'>
     </div>
   </div>
 </div>
@@ -76,6 +79,27 @@ function isModalOpen() {
 function refreshReservationsTable() {
   document.body.dispatchEvent(new Event('reservations-refreshed', { bubbles: true }));
 }
+
+function updateReservationReset() {
+  const status = document.getElementById('reservations-status-filter').value;
+  const mine = document.getElementById('reservations-mine-filter')?.checked;
+  const count = Number(status !== 'scheduled') + Number(Boolean(mine));
+  document.getElementById('reservations-reset-filters-btn').classList.toggle('hidden', count === 0);
+  document.getElementById('reservations-reset-filters-count').textContent = count;
+}
+
+function resetReservationFilters() {
+  const select = document.getElementById('reservations-status-filter');
+  const toggle = document.getElementById('reservations-mine-filter');
+  if (select.value === 'scheduled' && !toggle?.checked) return;
+  select.value = 'scheduled';
+  if (toggle) toggle.checked = false;
+  select.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
+document.getElementById('reservations-status-filter').addEventListener('change', updateReservationReset);
+document.getElementById('reservations-mine-filter')?.addEventListener('change', updateReservationReset);
+updateReservationReset();
 
 window.pageKeydownHandler = function (e) {
   // Alt+N - open "New Reservation", same shortcut Assets/Members/Staff use
@@ -128,11 +152,7 @@ window.pageKeydownHandler = function (e) {
   // default" role Esc plays on every other filtered list page.
   if (e.key === 'Escape') {
     e.preventDefault();
-    const select = document.getElementById('reservations-status-filter');
-    const toggle = document.getElementById('reservations-mine-filter');
-    select.value = 'scheduled';
-    if (toggle) toggle.checked = false;
-    select.dispatchEvent(new Event('change', { bubbles: true }));
+    resetReservationFilters();
   }
 };
 </script>

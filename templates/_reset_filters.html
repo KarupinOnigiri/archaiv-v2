@@ -1,0 +1,7 @@
+{% macro reset_filters(button_id, action, count_id=None) %}
+<button type="button" id="{{ button_id }}" class="filter-reset-btn btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden"
+        onclick="{{ action }}" aria-label="Reset filters" data-tooltip="Reset filters (Esc)">
+  <svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
+  <span {% if count_id %}id="{{ count_id }}" {% endif %}aria-hidden="true" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">{{ 0 if count_id else 1 }}</span>
+</button>
+{% endmacro %}

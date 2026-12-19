@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_reset_filters.html" import reset_filters %}
 {% block content %}
 <!-- h-full + overflow-y-auto pins this to <main>'s height but still scrolls
      once content genuinely exceeds it - the original "cards always fit,
@@ -15,23 +16,17 @@
     </div>
   </div>
 
-  <!-- Live filter - matches a card's own title/description text, same
-       "whole category shows if the category name itself matches" idea as
-       the Keyboard Shortcuts modal's own search (base.html). Same
-       icon-box + input + clear-button "join" convention as Inventory's
-       own search (templates/assets.html) rather than a one-off style. -->
-  <div id="system-search-wrap" class="join filter-search rounded-lg transition-shadow" data-tooltip="Search">
-    <div class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-base-content/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+  <div class="filter-toolbar-with-reset flex items-center">
+    <div id="system-search-wrap" class="join filter-search rounded-lg transition-shadow" data-tooltip="Search">
+      <div class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-base-content/40 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+      </div>
+      <input type="search" id="system-search-input" placeholder="Search settings... (/)"
+             aria-label="Search settings"
+             class="input input-bordered input-sm join-item w-full [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
+             oninput="filterSystemCards(this.value)" autocomplete="off">
     </div>
-    <input type="search" id="system-search-input" placeholder="Search settings... (/)"
-           aria-label="Search settings"
-           class="input input-bordered input-sm join-item w-full [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
-           oninput="filterSystemCards(this.value)" autocomplete="off">
-    <button type="button" id="system-search-clear-btn" class="join-item hidden flex items-center px-2 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content"
-            aria-label="Clear search" data-tooltip="Clear search" onclick="clearSystemSearch()">
-      <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
-    </button>
+    {{ reset_filters('system-reset-filters-btn', 'clearSystemSearch()') }}
   </div>
 
   {% macro cat_dot(color_class) %}<span class="w-1.5 h-1.5 rounded-full {{ color_class }} inline-block"></span>{% endmacro %}
@@ -367,19 +362,13 @@
 function filterSystemCards(query) {
   const q = query.trim().toLowerCase();
   const wrap = document.getElementById('system-search-wrap');
-  const clearBtn = document.getElementById('system-search-clear-btn');
+  const clearBtn = document.getElementById('system-reset-filters-btn');
   const searchActive = q.length > 0;
   if (wrap) {
     wrap.classList.toggle('ring-2', searchActive);
     wrap.classList.toggle('ring-primary/40', searchActive);
   }
   if (clearBtn) clearBtn.classList.toggle('hidden', !searchActive);
-  // The clear button is the join's real last child even while hidden (CSS
-  // :last-child doesn't care about display:none), so it - not the input -
-  // keeps the join's rounded right corner whenever it's hidden, leaving the
-  // input's own right edge square. Give the input that same corner back
-  // itself whenever the clear button isn't there to own it.
-  document.getElementById('system-search-input').classList.toggle('rounded-r-(--radius-field)', !searchActive);
 
   let anyVisible = false;
   document.querySelectorAll('.system-category').forEach(function (cat) {
@@ -446,15 +435,6 @@ function clearSystemSearch() {
   input.focus();
 }
 
-// Run once on load (also re-runs on every boosted nav back to this page,
-// same as every other per-page init block in this app) - without this the
-// search input's right corner started square instead of rounded (the
-// hidden clear button owns that corner by default, see filterSystemCards'
-// own rounded-r-(--radius-field) toggle below) until the user typed and
-// cleared something once. Inventory's equivalent search box doesn't have
-// this bug because its own filter-UI sync function is already called once
-// unconditionally on load - this brings System's search box in line with
-// that same "other tabs" convention (reported UI feedback).
 filterSystemCards('');
 
 // # # # "last backup ... ago" - computed client-side so it stays accurate
@@ -503,6 +483,11 @@ window.pageKeydownHandler = function (e) {
   }
 
   if (e.altKey || isModalOpen()) return;
+  if (e.key === 'Escape' && document.getElementById('system-search-input').value) {
+    e.preventDefault();
+    clearSystemSearch();
+    return;
+  }
   if (isTypingTarget(e.target)) return;
 
   if (e.key >= '1' && e.key <= '9') {

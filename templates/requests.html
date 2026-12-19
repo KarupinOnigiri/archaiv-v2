@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_reset_filters.html" import reset_filters %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
 
@@ -28,7 +29,7 @@
 
     <!-- Unrestriction Requests panel -->
     <div id="requests-panel-unrestriction" {% if active_tab != 'unrestriction' %}class="hidden"{% endif %}>
-      <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div class="filter-toolbar-with-reset flex flex-wrap items-center gap-3 mb-4">
 
         <button type="button" id="refresh-unrestriction-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list" aria-label="Refresh unrestriction requests" onclick="refreshRequestsTable('unrestriction')">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -76,10 +77,7 @@
         </label>
         {% endif %}
 
-        <button type="button" id="clear-unrestriction-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllRequestsFilters('unrestriction')" data-tooltip="Clear filters (Esc)" aria-label="Clear filters">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
-          <span id="clear-unrestriction-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
-        </button>
+        {{ reset_filters('clear-unrestriction-filters-btn', "clearAllRequestsFilters('unrestriction')", 'clear-unrestriction-filters-count') }}
       </div>
 
       <div id="unrestriction-table-container"
@@ -94,7 +92,7 @@
 
     <!-- Admin Deactivation Requests panel -->
     <div id="requests-panel-deactivation" {% if active_tab != 'deactivation' %}class="hidden"{% endif %}>
-      <div class="flex flex-wrap items-center gap-3 mb-4">
+      <div class="filter-toolbar-with-reset flex flex-wrap items-center gap-3 mb-4">
 
         <button type="button" id="refresh-deactivation-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list" aria-label="Refresh admin deactivation requests" onclick="refreshRequestsTable('deactivation')">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -138,10 +136,7 @@
         </label>
         {% endif %}
 
-        <button type="button" id="clear-deactivation-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllRequestsFilters('deactivation')" data-tooltip="Clear filters (Esc)" aria-label="Clear filters">
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
-          <span id="clear-deactivation-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
-        </button>
+        {{ reset_filters('clear-deactivation-filters-btn', "clearAllRequestsFilters('deactivation')", 'clear-deactivation-filters-count') }}
       </div>
 
       <div id="deactivation-table-container"
@@ -263,9 +258,7 @@ function updateRequestsFilterUI(kind) {
   const clearBtn = document.getElementById(`clear-${kind}-filters-btn`);
   clearBtn.classList.toggle('hidden', !anyActive);
   document.getElementById(`clear-${kind}-filters-count`).textContent = activeCount;
-  const clearLabel = activeCount > 0 ? `Clear ${activeCount} filter${activeCount > 1 ? 's' : ''}` : 'Clear filters';
-  clearBtn.setAttribute('title', clearLabel);
-  clearBtn.setAttribute('aria-label', clearLabel);
+
 }
 
 function clearRequestsStatusFilter(kind) {
@@ -651,7 +644,7 @@ window.pageKeydownHandler = function (e) {
 
   // Escape - with no modal open, reset the current tab's filters back to
   // their default (status = Pending, "Only mine" off) and blur whatever
-  // was focused, same as clicking that tab's own "Clear filters" button
+  // was focused, same as clicking that tab's own "Reset filters" button
   // (clearAllRequestsFilters) - this page has no single filter row
   // shared across both tabs the way Assets/Members do, so Escape only
   // ever touches whichever tab is currently visible. When a modal *is*

@@ -487,6 +487,17 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   container-type: inline-size;
 }
 
+.filter-toolbar-with-reset {
+  position: relative;
+  padding-inline-end: 2.25rem;
+}
+
+.filter-reset-btn {
+  position: absolute;
+  inset-inline-end: 0;
+  inset-block-start: calc(var(--filter-toolbar-top, 0rem) + .25rem);
+}
+
 .filter-search {
   width: min(100%, clamp(12rem, 24vw, 18rem));
   flex: 0 0 auto;

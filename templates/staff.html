@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_reset_filters.html" import reset_filters %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
 
@@ -55,7 +56,7 @@
 
     <div class="relative mb-5" style="position: relative;">
 
-    <div id="filter-row" class="flex flex-wrap items-center gap-3">
+    <div id="filter-row" class="filter-toolbar-with-reset flex flex-wrap items-center gap-3">
 
       <button type="button" id="refresh-staff-btn" class="btn btn-ghost btn-sm btn-circle shrink-0" data-tooltip="Refresh list" aria-label="Refresh staff list" onclick="refreshStaffTable()">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 11-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
@@ -126,10 +127,7 @@
         </select>
       </div>
 
-      <button type="button" id="clear-staff-filters-btn" class="btn btn-ghost btn-xs btn-circle text-error hover:bg-error/10 hidden relative" onclick="clearAllStaffFilters()" data-tooltip="Clear filters (Esc)" aria-label="Clear filters">
-        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18"/><path d="M6 6l12 12"/></svg>
-        <span id="clear-staff-filters-count" class="absolute -top-1 -right-1 bg-error text-error-content text-[10px] font-semibold rounded-full w-4 h-4 flex items-center justify-center leading-none">0</span>
-      </button>
+      {{ reset_filters('clear-staff-filters-btn', 'clearAllStaffFilters()', 'clear-staff-filters-count') }}
 
       <!-- Same divider Inventory/Members use before their own "Show archived"/"Show inactive" toggle. -->
       <div class="w-px h-6 bg-base-300 ml-auto" aria-hidden="true"></div>
@@ -460,14 +458,12 @@ function updateStaffFilterUI() {
   document.getElementById('department-filter-wrap').classList.toggle('ring-primary/40', departmentActive);
   document.getElementById('department-filter-clear-btn').disabled = !departmentActive;
 
-  const anyActive = searchActive || roleActive || departmentActive;
-  const activeCount = [searchActive, roleActive, departmentActive].filter(Boolean).length;
+  const statusActive = currentStaffStatusFilter !== '' || document.getElementById('show-inactive-toggle').checked;
+  const activeCount = [searchActive, roleActive, departmentActive, statusActive].filter(Boolean).length;
   const clearBtn = document.getElementById('clear-staff-filters-btn');
-  clearBtn.classList.toggle('hidden', !anyActive);
+  clearBtn.classList.toggle('hidden', activeCount === 0);
   document.getElementById('clear-staff-filters-count').textContent = activeCount;
-  const clearLabel = activeCount > 0 ? `Clear ${activeCount} filter${activeCount > 1 ? 's' : ''}` : 'Clear filters';
-  clearBtn.setAttribute('title', clearLabel);
-  clearBtn.setAttribute('aria-label', clearLabel);
+
 
   updateStaffStatCardUI();
 }
@@ -809,7 +805,7 @@ window.pageKeydownHandler = function (e) {
   }
 
   // Escape - with no modal open, clears every filter and blurs focus, same
-  // as clicking "Clear filters". A modal being open is base.html's job instead.
+  // as clicking "Reset filters". A modal being open is base.html's job instead.
   if (e.key === 'Escape') {
     if (isModalOpen()) return;
     if (document.activeElement && typeof document.activeElement.blur === 'function') {
