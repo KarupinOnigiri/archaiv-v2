@@ -209,17 +209,22 @@ input[type='password']::-webkit-credentials-auto-fill-button {
   -webkit-appearance: none;
   appearance: none;
 }
-/* A bottom accent works in joined controls and while a native picker is open. */
+/* Tint the existing border, including while a native picker is open. */
 :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is(:focus, :open),
 .field-with-icon:focus-within {
-  background-color: color-mix(in oklab, var(--color-primary) 5%, var(--color-base-100));
-  box-shadow: inset 0 -1px color-mix(in oklab, var(--color-primary) 75%, var(--color-base-100));
+  background-color: color-mix(in oklab, var(--color-primary) 3%, var(--color-base-100));
+  border-color: color-mix(in oklab, var(--color-primary) 60%, var(--color-base-100));
+  box-shadow: none;
   outline: none;
+}
+
+.join > :is(input, select, textarea):is(:focus, :open) {
+  z-index: 1;
 }
 
 .field-with-icon > input:focus {
   background-color: transparent;
-  box-shadow: none;
+  border-color: transparent;
 }
 
 .field-with-icon.outline-error:focus-within {
@@ -230,11 +235,11 @@ input[type='password']::-webkit-credentials-auto-fill-button {
 @media (forced-colors: active) {
   :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is(:focus, :open),
   .field-with-icon:focus-within {
-    border-block-end: 2px solid Highlight;
+    border-color: Highlight;
   }
 
   .field-with-icon > input:focus {
-    border-block-end: 0;
+    border-color: transparent;
   }
 }
 
@@ -528,6 +533,10 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   transform: translateY(.1rem) rotate(225deg);
 }
 
+.compact-filter-toolbar:has(.filter-disclosure-toggle[aria-expanded="true"]) {
+  z-index: 11;
+}
+
 @container (width < 68rem) {
   .filter-disclosure-toggle {
     display: inline-flex;
@@ -536,10 +545,6 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
 
   .filter-disclosure-fields {
     display: none;
-  }
-
-  .compact-filter-toolbar:has(.filter-disclosure-toggle[aria-expanded="true"]) {
-    z-index: 11;
   }
 
   .filter-disclosure-toggle[aria-expanded="true"] + .filter-disclosure-fields {
