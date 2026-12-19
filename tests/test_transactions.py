@@ -9,6 +9,7 @@ damaged-return) with different lift rules.
 """
 
 from datetime import date, timedelta
+import re
 
 import pytest
 
@@ -66,6 +67,23 @@ def open_full_loan(client, conn, csrf, member_barcode, asset_code, due_date=None
 
 
 FUTURE_DUE = (date.today() + timedelta(days=7)).isoformat()
+
+
+@pytest.mark.parametrize(
+    "url, column, direction, next_time_out",
+    [
+        ("/transactions", "time_out", "desc", "asc"),
+        ("/transactions?sort_by=asset_name", "asset_name", "desc", "desc"),
+        ("/api/v1/transactions/table?sort_by=time_out&sort_dir=asc", "time_out", "asc", "desc"),
+    ],
+)
+def test_time_out_sort_starts_with_newest_first(as_admin, url, column, direction, next_time_out):
+    client, _, _ = as_admin
+    response = client.get(url)
+    assert response.status_code == 200
+    html = response.get_data(as_text=True)
+    assert f'data-sort-by="{column}" data-sort-dir="{direction}"' in html
+    assert re.search(rf'aria-label="Sort by time out"[^>]*"sort_dir": "{next_time_out}"', html)
 
 
 def test_return_scan_preview_identifies_barcode_and_rfid(as_admin, conn, member_id, asset_id):

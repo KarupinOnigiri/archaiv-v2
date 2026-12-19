@@ -2,12 +2,19 @@
 {% from "_icons.html" import icon_eye, icon_clock %}
 
 {% macro sort_header(label, col) %}
-{% set next_dir = "desc" if (sort_by == col and sort_dir == "asc") else "asc" %}
 {% set is_active = (sort_by == col) %}
+{% if is_active %}
+  {% set next_dir = "desc" if sort_dir == "asc" else "asc" %}
+{% else %}
+  {% set next_dir = "desc" if col == "time_out" else "asc" %}
+{% endif %}
 <th role="columnheader" scope="col" class="record-table-heading"
     {% if is_active %}aria-sort="{{ 'ascending' if sort_dir == 'asc' else 'descending' }}"{% endif %}>
   <button type="button" class="inline-flex items-center gap-1 hover:text-base-content {% if is_active %}text-primary font-semibold{% endif %}"
           aria-label="Sort by {{ label | lower }}"
+          {% if col == "time_out" %}
+          data-tooltip="{{ ('Newest first' if sort_dir == 'desc' else 'Oldest first') if is_active else 'Sort by Time Out, newest first' }}"
+          {% endif %}
           hx-get="/api/v1/transactions/table"
           hx-target="#transaction-table-container"
           hx-swap="innerHTML"
