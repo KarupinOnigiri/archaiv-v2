@@ -2149,6 +2149,7 @@ window.Checkout = (function () {
 
   function syncQueuedScans(clientId, external = false) {
     const s = state.get(clientId);
+    if (!s) return;
     const count = s.sessionId ? window.OfflineQueue?.getQueueLength(checkoutScanUrl(s.sessionId)) || 0 : 0;
     if (external && count < s.queuedScans) {
       s.reviewMessage = 'Scan status changed in another tab. Reload the cart to review its items.';
@@ -2449,11 +2450,7 @@ window.Checkout = (function () {
       const isConsumable = data.asset_type === 'consumable';
       const existing = list.querySelector(`li[data-item-id="${data.item_id}"]`);
       if (existing) {
-        // Re-scan of an already-in-cart consumable: server already
-        // incremented its quantity (add_item_to_checkout_session) - just
-        // reflect the new total, don't add a second row. A retried/queued
-        // duplicate of the SAME add lands here too and is a harmless no-op
-        // (same quantity value written again).
+        // Use the server's confirmed quantity for an existing consumable row.
         const qtyEl = existing.querySelector('[data-cart-qty]');
         if (qtyEl) qtyEl.textContent = `x${data.quantity}`;
         flashHighlight(existing, 2000);
@@ -2937,6 +2934,14 @@ window.Checkout = (function () {
       try {
         const res = await fetch(`/api/v1/checkout-sessions/${s.sessionId}/resume-form`);
         if (res.status === 401) showSessionTimeoutModal();
+        if (res.status === 409) {
+          s.sessionId = null;
+          await this._performCancel(clientId);
+          document.body.dispatchEvent(new Event('transactions-refreshed', { bubbles: true }));
+          document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
+          showToast('This checkout is closed. Check Borrow & Return to confirm the result.', 'info');
+          return;
+        }
         if (!res.ok) throw new Error('Cart refresh failed');
         const html = new DOMParser().parseFromString(await res.text(), 'text/html');
         const serverList = html.querySelector('[data-role="cart-list"]');
