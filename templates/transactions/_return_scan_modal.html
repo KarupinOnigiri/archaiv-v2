@@ -62,15 +62,6 @@
         <span class="text-xs text-base-content/50"><span id="return-scan-count">0</span> selected</span>
       </div>
 
-      <!-- Single scan field doing double duty, same two-step pattern as the
-           checkout cart's asset field (see that template's comment for the
-           full reasoning): the first Enter holds whatever was scanned
-           (barcode or RFID - the backend resolves either) as pending; a
-           second Enter is sent along as an RFID verification tap against
-           that same tool - the actual anti-swap check, since a barcode
-           sticker can be peeled and moved but an embedded RFID tag can't.
-           Skipping (empty second Enter, or the hint's link) checks the item
-           with no RFID check, exactly like scanning barcode-only always has. -->
       <div class="join w-full mb-1">
         <input type="text" id="return-scan-asset-input"
                class="input input-bordered input-sm join-item w-full"
@@ -78,8 +69,9 @@
                onkeydown="if(event.key==='Enter'){event.preventDefault();returnScanAddItem();}">
         <button type="button" class="btn btn-outline btn-sm join-item" onclick="returnScanAddItem()">Scan</button>
       </div>
+      {% include "transactions/_scan_match.html" %}
       <p id="return-scan-pending-verify-hint" class="text-xs text-info mb-2 hidden">
-        Scanned - tap the tool's RFID tag now to verify it's the real one, or
+        Tap the tool's RFID tag to verify the match, or
         <button type="button" class="link link-hover font-medium" onclick="returnScanSkipRfidVerify()">check it in without verifying</button>.
       </p>
       <div id="return-scan-item-error" class="text-error text-sm mb-2 hidden"></div>
@@ -111,15 +103,17 @@
 <script>
 // Lives only for as long as this modal does - re-declared fresh every
 // time the modal is opened.
-const ReturnScanState = {
+var ReturnScanState = {
   memberBarcode: null,
   loans: [],               // [{transaction_id, asset_name, asset_barcode, due_date}]
   checked: new Set(),       // transaction_ids currently ticked
   conditions: new Map(),    // transaction_id -> condition string
-  pendingAssetCode: null,   // first scan of a barcode-then-RFID pair, awaiting the second - see returnScanAddItem()
+  pendingScan: null,
+  scanInProgress: false,
+  membersLoaded: false,
 };
 
-const RETURN_SCAN_CONDITIONS = [
+var RETURN_SCAN_CONDITIONS = [
   ['functional', 'Functional'],
   ['inoperable', 'Inoperable'],
   ['for_repair', 'Needs repair'],
@@ -183,13 +177,11 @@ async function returnScanStart() {
 // Step 1's "Show members with loans" panel - inline collapsible (see the
 // template comment above the panel markup for why this doesn't need the
 // checkout modal's fixed-position flyout machinery).
-let returnScanMembersLoaded = false;
-
 function returnScanToggleMembersPanel() {
   const panel = document.getElementById('return-scan-members-panel');
   const opening = panel.classList.contains('hidden');
   panel.classList.toggle('hidden');
-  if (opening && !returnScanMembersLoaded) {
+  if (opening && !ReturnScanState.membersLoaded) {
     returnScanLoadMembersWithLoans();
   }
 }
@@ -205,6 +197,7 @@ async function returnScanLoadMembersWithLoans() {
   try {
     const res = await fetch('/api/v1/transactions/members-with-loans');
     const data = await res.json();
+    if (!listEl.isConnected) return;
 
     if (!res.ok) {
       if (res.status === 401) { showSessionTimeoutModal(); return; }
@@ -213,7 +206,7 @@ async function returnScanLoadMembersWithLoans() {
       return;
     }
 
-    returnScanMembersLoaded = true;
+    ReturnScanState.membersLoaded = true;
     const members = data.members || [];
     members.forEach((member) => {
       const li = document.createElement('li');
@@ -264,90 +257,81 @@ function returnScanSelectMember(memberCode) {
   returnScanStart();
 }
 
-// One field, two possible Enters per item - see the template comment above
-// the input for why (preserving the barcode+RFID anti-swap check without
-// needing two visible boxes). First Enter: hold the scanned value as
-// pending, don't look it up yet - there's no way to know whether an RFID
-// follow-up scan is coming. Second Enter (or returnScanSkipRfidVerify()):
-// look up the pending code with whatever's in the field now (possibly
-// nothing) as the RFID cross-check, in the same single lookup call the
-// two-field version always made.
 async function returnScanAddItem() {
+  const state = ReturnScanState;
   const input = document.getElementById('return-scan-asset-input');
   const value = input.value.trim();
+  if (state.scanInProgress || (!state.pendingScan && !value)) return;
+
+  const card = input.closest('dialog').querySelector('[data-role="scan-match"]');
+  const hint = document.getElementById('return-scan-pending-verify-hint');
   const errorEl = document.getElementById('return-scan-item-error');
   errorEl.classList.add('hidden');
-
-  if (!ReturnScanState.pendingAssetCode) {
-    if (!value) return;
-
-    const existing = ReturnScanState.loans.find((loan) => loan.asset_barcode === value);
-    if (existing && ReturnScanState.checked.has(existing.transaction_id)) {
-      errorEl.textContent = `Asset ${value} is already checked.`;
-      errorEl.classList.remove('hidden');
-      clearInputAfterError(input);
-      flashReturnScanRow(existing.transaction_id);
-      return;
-    }
-
-    ReturnScanState.pendingAssetCode = value;
-    input.value = '';
-    document.getElementById('return-scan-pending-verify-hint').classList.remove('hidden');
-    input.focus();
-    return;
-  }
-
-  const assetCode = ReturnScanState.pendingAssetCode;
-  const rfidCode = value || null;
-  ReturnScanState.pendingAssetCode = null;
-  document.getElementById('return-scan-pending-verify-hint').classList.add('hidden');
+  const pending = state.pendingScan;
+  const assetCode = pending?.code || value;
+  const verifyCode = pending ? value : '';
+  state.pendingScan = null;
+  state.scanInProgress = true;
+  hint.classList.add('hidden');
+  input.readOnly = true;
+  input.value = '';
+  renderScanMatch(card, null);
 
   try {
-    const params = new URLSearchParams({ asset_code: assetCode, member_barcode: ReturnScanState.memberBarcode });
-    if (rfidCode) params.set('rfid_code', rfidCode);
-    const res = await fetch(`/api/v1/transactions/return-scan-lookup?${params.toString()}`);
-    const data = await res.json();
-
-    if (!res.ok) {
+    let data = pending?.asset;
+    if (!data || verifyCode) {
+      const params = new URLSearchParams({ asset_code: assetCode, member_barcode: state.memberBarcode });
+      if (verifyCode) params.set('rfid_code', verifyCode);
+      const res = await fetch(`/api/v1/transactions/return-scan-lookup?${params.toString()}`);
+      data = await res.json();
+      if (!input.isConnected) return;
       if (res.status === 401) { showSessionTimeoutModal(); return; }
-      errorEl.textContent = data.error || `Asset ${assetCode} not found.`;
-      errorEl.classList.remove('hidden');
-      clearInputAfterError(input);
+      if (!res.ok) {
+        errorEl.textContent = data.error || 'Asset not found.';
+        errorEl.classList.remove('hidden');
+        return;
+      }
+    }
+
+    if (state.checked.has(data.transaction_id)) {
+      renderScanMatch(card, data, 'Already selected for return');
+      flashReturnScanRow(data.transaction_id);
       return;
     }
 
-    // Normally already in the list fetched at returnScanStart() - this
-    // member's open loans and "what a scan can validly resolve to" are
-    // the same underlying query. Appending as a fallback only matters if
-    // something changed between opening the modal and this scan (e.g. a
-    // loan created in another tab/session in the meantime).
-    if (!ReturnScanState.loans.some((loan) => loan.transaction_id === data.transaction_id)) {
-      ReturnScanState.loans.push({
-        transaction_id: data.transaction_id,
-        asset_name: data.asset_name,
-        asset_barcode: data.asset_barcode,
-        due_date: null,
-      });
-    }
-    ReturnScanState.checked.add(data.transaction_id);
-    if (!ReturnScanState.conditions.has(data.transaction_id)) {
-      ReturnScanState.conditions.set(data.transaction_id, 'functional');
+    if (!pending && !data.matched_rfid) {
+      state.pendingScan = { code: assetCode, asset: data };
+      renderScanMatch(card, data, 'Matched asset');
+      hint.classList.remove('hidden');
+      return;
     }
 
-    input.value = '';
-    input.focus();
+    if (!state.loans.some(loan => loan.transaction_id === data.transaction_id)) {
+      state.loans.push(data);
+    }
+    state.checked.add(data.transaction_id);
+    if (!state.conditions.has(data.transaction_id)) {
+      state.conditions.set(data.transaction_id, 'functional');
+    }
     renderReturnScanChecklist();
+    renderScanMatch(card, data, data.matched_rfid || verifyCode
+      ? 'Selected for return · Scan verified' : 'Selected for return');
+    flashReturnScanRow(data.transaction_id);
   } catch (err) {
-    console.error('returnScanAddItem failed:', err);
+    if (!input.isConnected) return;
     errorEl.textContent = 'Network error - check your connection and try again.';
     errorEl.classList.remove('hidden');
-    clearInputAfterError(input);
+  } finally {
+    state.scanInProgress = false;
+    input.readOnly = false;
+    if (input.isConnected) input.focus({ preventScroll: true });
   }
 }
 
 // The pending-verify hint's "check it in without verifying" link - same
 // as pressing Enter on the (now empty) field mid-verification.
 function returnScanSkipRfidVerify() {
+  document.getElementById('return-scan-asset-input').value = '';
   returnScanAddItem();
 }
 

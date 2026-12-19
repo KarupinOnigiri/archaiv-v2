@@ -33,6 +33,15 @@ MAX_AVAILABLE_MEMBERS_LISTED = 300
 MAX_BATCH_RETURN_SIZE = 50
 
 
+def _matches_asset_rfid(asset, code):
+    tag = asset["rfid_id"]
+    if not tag or not code:
+        return False
+    tag = tag.upper()
+    suffix = decimal_scan_hex_suffix(code)
+    return tag == code.upper() or bool(suffix and tag.endswith(suffix))
+
+
 def _verify_second_scan(asset, verify_code):
     """Cross-check sa second (confirmatory) scan batok sa asset - mao ni ang
     actual anti-swap check (ang barcode sticker ra lang, mo-prove ra na *a*
@@ -51,14 +60,8 @@ def _verify_second_scan(asset, verify_code):
     if not verify_code:
         return None
     code = verify_code.strip().upper()
-    candidates = {v.upper() for v in (asset["rfid_id"], asset["barcode_id"], asset["asset_id"]) if v}
-    if code in candidates:
-        return None
-    # Some readers set to type scans as keyboard input only type the decimal
-    # value of an EPC's last 3 bytes, not the full hex ID - see
-    # decimal_scan_hex_suffix()'s docstring.
-    hex_suffix = decimal_scan_hex_suffix(code)
-    if hex_suffix and asset["rfid_id"] and asset["rfid_id"].upper().endswith(hex_suffix):
+    candidates = {v.upper() for v in (asset["barcode_id"], asset["asset_id"]) if v}
+    if code in candidates or _matches_asset_rfid(asset, code):
         return None
     return (
         jsonify(
@@ -820,6 +823,7 @@ def add_item_to_checkout_session(conn, session_id, staff_id, asset_code, rfid_co
         "asset_id": asset["id"],
         "asset_name": asset["name"],
         "barcode_id": asset["barcode_id"],
+        "image_path": asset["image_path"],
         "asset_type": "serialized",
         "quantity": 1,
         "reservation_notice": reservation_notice,
@@ -894,6 +898,7 @@ def _add_consumable_to_checkout_session(conn, session_id, staff_id, asset, exist
         "asset_id": asset["id"],
         "asset_name": asset["name"],
         "barcode_id": asset["barcode_id"],
+        "image_path": asset["image_path"],
         "asset_type": "consumable",
         "quantity": quantity + already_requested,
     }, None
@@ -1346,6 +1351,8 @@ def lookup_return_scan(conn, asset_code, member_barcode, rfid_code=None):
         "transaction_id": transaction["id"],
         "asset_name": asset["name"],
         "asset_barcode": asset["barcode_id"],
+        "image_path": asset["image_path"],
+        "matched_rfid": _matches_asset_rfid(asset, asset_code),
         "rfid_verified": bool(rfid_code),
     }, None
 

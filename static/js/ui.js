@@ -1843,12 +1843,25 @@ function clearInputAfterError(input) {
   input.focus();
 }
 
-// Briefly highlights an element - used to point at a cart/checklist row
-// that a rescanned barcode turned out to already match (already in the
-// checkout cart, already checked off on a return), so staff can see *which*
-// row it was without hunting the list themselves. Driven entirely by
-// inline styles rather than a stylesheet class/keyframe, so it doesn't
-// depend on static/css/output.css having been rebuilt.
+function renderScanMatch(card, asset, label) {
+  if (!card) return;
+  card.classList.toggle('hidden', !asset);
+  if (!asset) return;
+  card.querySelector('[data-role="scan-match-label"]').textContent = label;
+  card.querySelector('[data-role="scan-match-name"]').textContent = asset.asset_name || asset.name;
+  card.querySelector('[data-role="scan-match-code"]').textContent = asset.asset_barcode || asset.barcode_id || '';
+  const photo = card.querySelector('[data-role="scan-match-photo"]');
+  const path = asset.image_path;
+  photo.classList.add('hidden');
+  photo.removeAttribute('src');
+  if (path && path.startsWith('uploads/')) {
+    photo.onerror = () => photo.classList.add('hidden');
+    photo.src = '/static/' + path.split('/').map(encodeURIComponent).join('/');
+    photo.classList.remove('hidden');
+  }
+}
+
+// Briefly highlights a cart or checklist row after a scan.
 function flashHighlight(el, ms) {
   if (!el) return;
   el.scrollIntoView({ block: 'nearest' });
@@ -2351,21 +2364,26 @@ window.Checkout = (function () {
       });
     },
 
-    // One field, two possible Enters per item - see the template comment
-    // above the input for why (preserving the barcode+RFID anti-swap check
-    // from the old two-field layout without needing two visible boxes).
-    // First Enter: hold the scanned value as pending, don't call the API
-    // yet - there's no way to know whether an RFID follow-up scan is
-    // coming. Second Enter (or skipRfidVerify()): send the pending code as
-    // asset_code and whatever's in the field now (possibly nothing) as
-    // rfid_code, in the exact same single add-item call the two-field
-    // version always made.
+    // A barcode previews the asset and waits for optional RFID verification.
+    // Scanning the asset's RFID tag first verifies and adds it in one step.
     async addItem(btn) {
       const clientId = clientIdOf(btn);
       const s = state.get(clientId);
       const input = fieldOf(clientId, 'asset-code-input');
+      if (!s || s.scanInProgress) return;
       const value = input.value.trim();
 
+      s.scanInProgress = true;
+      input.readOnly = true;
+      try {
+        await this._handleAssetScan(clientId, s, input, value);
+      } finally {
+        s.scanInProgress = false;
+        input.readOnly = false;
+      }
+    },
+
+    async _handleAssetScan(clientId, s, input, value) {
       if (!s.pendingAssetCode) {
         if (!value) return;
 
@@ -2379,7 +2397,12 @@ window.Checkout = (function () {
         // real reason. Falls through to the normal pending/second-scan
         // flow below for anything that isn't a real RFID match (a plain
         // barcode, an unresolvable code, or a network hiccup).
-        if (await this._looksLikeRfidScan(value)) {
+        const card = fieldOf(clientId, 'scan-match');
+        renderScanMatch(card, null);
+        fieldOf(clientId, 'item-error').classList.add('hidden');
+        const asset = await this._lookupScannedAsset(value);
+        if (state.get(clientId) !== s || !input.isConnected) return;
+        if (asset?.rfid_id && this._matchesScannedRfid(value, asset.rfid_id)) {
           input.value = '';
           await this._addAssetByCode(clientId, value, value);
           clearInputAfterError(input);
@@ -2388,6 +2411,7 @@ window.Checkout = (function () {
 
         s.pendingAssetCode = value;
         input.value = '';
+        renderScanMatch(card, asset, 'Matched asset');
         fieldOf(clientId, 'pending-verify-hint')?.classList.remove('hidden');
         input.focus();
         return;
@@ -2411,28 +2435,26 @@ window.Checkout = (function () {
     // don't want to wait around for an RFID tap that isn't coming.
     skipRfidVerify(el) {
       const clientId = clientIdOf(el);
-      this.addItem(fieldOf(clientId, 'asset-code-input'));
+      const input = fieldOf(clientId, 'asset-code-input');
+      input.value = '';
+      this.addItem(input);
     },
 
-    // Checks whether `code` is itself the RFID tag of a real, resolvable
-    // asset - not just its barcode or asset ID - so addItem() can decide
-    // whether a single scan already proves physical possession. Best-effort
-    // only: a network hiccup, no match, or a match via barcode/asset ID
-    // instead of rfid_id all just return false, which simply falls through
-    // to the normal two-scan flow - this never blocks adding the item, it
-    // only ever skips a redundant prompt.
-    async _looksLikeRfidScan(code) {
-      let asset;
+    // The preview is read-only. The add request still validates the scan
+    // and can use the offline queue when this lookup is unavailable.
+    async _lookupScannedAsset(code) {
       try {
         const res = await fetch(`/api/v1/assets/barcode/${encodeURIComponent(code)}`);
-        if (!res.ok) return false;
-        asset = await res.json();
-      } catch (err) {
-        return false;
+        return res.ok ? await res.json() : null;
+      } catch {
+        return null;
       }
-      if (!asset.rfid_id) return false;
+    },
+
+    _matchesScannedRfid(code, rfid) {
       const upper = code.toUpperCase();
-      if (asset.rfid_id.toUpperCase() === upper) return true;
+      const tag = rfid.toUpperCase();
+      if (tag === upper) return true;
       // Some readers set to type scans as keyboard input only type the
       // decimal value of an EPC's last 3 bytes, not the full hex ID - see
       // utils/validators.py's decimal_scan_hex_suffix() docstring for the
@@ -2441,7 +2463,7 @@ window.Checkout = (function () {
         const n = parseInt(code, 10);
         if (n <= 0xffffff) {
           const suffix = n.toString(16).toUpperCase().padStart(6, '0');
-          if (asset.rfid_id.toUpperCase().endsWith(suffix)) return true;
+          return tag.endsWith(suffix);
         }
       }
       return false;
@@ -2457,6 +2479,7 @@ window.Checkout = (function () {
       const s = state.get(clientId);
       const errorEl = fieldOf(clientId, 'item-error');
       errorEl.classList.add('hidden');
+      renderScanMatch(fieldOf(clientId, 'scan-match'), null);
       if (!assetCode || !s.sessionId) return false;
 
       // Renders the cart row from whatever response eventually comes back -
@@ -2471,6 +2494,7 @@ window.Checkout = (function () {
       const renderAddedItem = (data) => {
         const list = fieldOf(clientId, 'cart-list');
         if (!list) return;
+        renderScanMatch(fieldOf(clientId, 'scan-match'), data, rfidCode ? 'Added to checkout · Scan verified' : 'Added to checkout');
         const isConsumable = data.asset_type === 'consumable';
         const existing = list.querySelector(`li[data-item-id="${data.item_id}"]`);
         if (existing) {
@@ -2988,6 +3012,7 @@ window.Checkout = (function () {
       s.memberBarcode = null;
       s.pendingAssetCode = null;
       fieldOf(clientId, 'pending-verify-hint')?.classList.add('hidden');
+      renderScanMatch(fieldOf(clientId, 'scan-match'), null);
       fieldOf(clientId, 'cart-list').innerHTML = '';
       fieldOf(clientId, 'cart-count').textContent = '0 items';
       fieldOf(clientId, 'member-barcode-label').textContent = '';

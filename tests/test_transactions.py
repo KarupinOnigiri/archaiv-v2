@@ -68,6 +68,33 @@ def open_full_loan(client, conn, csrf, member_barcode, asset_code, due_date=None
 FUTURE_DUE = (date.today() + timedelta(days=7)).isoformat()
 
 
+def test_return_scan_preview_identifies_barcode_and_rfid(as_admin, conn, member_id, asset_id):
+    client, csrf, _ = as_admin
+    member_barcode = barcode_of(conn, "members", member_id)
+    asset_barcode = barcode_of(conn, "assets", asset_id)
+    tag = "E20000123456"
+    image_path = "uploads/assets/test-tool.jpg"
+    conn.execute("UPDATE assets SET rfid_id = ?, image_path = ? WHERE id = ?", (tag, image_path, asset_id))
+    conn.commit()
+    transaction_id = open_full_loan(client, conn, csrf, member_barcode, asset_barcode, FUTURE_DUE)
+    endpoint = "/api/v1/transactions/return-scan-lookup"
+
+    for code, matched_rfid in ((asset_barcode, False), (tag, True), (str(int("123456", 16)), True)):
+        response = client.get(endpoint, query_string={"asset_code": code, "member_barcode": member_barcode})
+        assert response.status_code == 200, response.get_json()
+        match = response.get_json()
+        assert match["transaction_id"] == transaction_id
+        assert match["asset_barcode"] == asset_barcode
+        assert match["image_path"] == image_path
+        assert match["matched_rfid"] is matched_rfid
+
+    mismatch = client.get(endpoint, query_string={
+        "asset_code": asset_barcode, "member_barcode": member_barcode, "rfid_code": "WRONG-TAG",
+    })
+    assert mismatch.get_json()["code"] == "verification_mismatch"
+    assert conn.execute("SELECT status FROM transactions WHERE id = ?", (transaction_id,)).fetchone()["status"] == "borrowed"
+
+
 # # # CHECKOUT SESSION: START --------------------------------------------
 
 

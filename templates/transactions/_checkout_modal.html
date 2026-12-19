@@ -51,22 +51,8 @@
         <span data-role="cart-count" class="text-xs text-base-content/50">{{ resume_session.cart_items|length if resume_session else 0 }} item{{ '' if resume_session and resume_session.cart_items|length == 1 else 's' }}</span>
       </div>
 
-      <!-- Single scan field doing double duty: the first Enter holds whatever was scanned
-           (barcode or RFID tag - the backend resolves either one to the asset) as pending,
-           not added yet; a second Enter in the same field is sent along as an RFID
-           verification tap against that same tool (the actual anti-swap check - a barcode
-           sticker alone can be peeled and moved to a different tool, an embedded RFID tag
-           can't) in the SAME add-item call the two-field version always made, just gathered
-           from one field used twice instead of two fields at once. Pressing Enter on an
-           empty field (or the "Add without verifying" hint button) sends the pending code
-           with no RFID check, exactly like scanning barcode-only always has - see
-           Checkout.addItem/_addAssetByCode.
-
-           Exception: if that very first scan already IS the tool's RFID tag (checked via
-           Checkout._looksLikeRfidScan before this pending state ever gets set), physical
-           possession is already proven the same way a second tap would - asking for a
-           second RFID scan of the exact same tag would be pure friction, so it's added
-           immediately instead and this pending-verify prompt never shows at all. -->
+      <!-- A barcode previews the match before the optional RFID check. A matching
+           RFID scan in this field can also add and verify the asset in one step. -->
       <div class="join w-full mb-1">
         <input type="text" id="checkout-asset-code-{{ client_id }}" data-role="asset-code-input" autofocus
                class="input input-bordered input-sm join-item w-full"
@@ -74,8 +60,9 @@
                onkeydown="if(event.key==='Enter'){event.preventDefault();Checkout.addItem(this);}">
         <button type="button" class="btn btn-outline btn-sm join-item" onclick="Checkout.addItem(this)">Add</button>
       </div>
+      {% include "transactions/_scan_match.html" %}
       <p data-role="pending-verify-hint" class="text-xs text-info mb-2 hidden">
-        Scanned - tap the tool's RFID tag now to verify it's the real one, or
+        Tap the tool's RFID tag to verify the match, or
         <button type="button" class="link link-hover font-medium" onclick="Checkout.skipRfidVerify(this)">add without verifying</button>.
       </p>
       <button type="button" data-role="browse-assets-btn" class="btn btn-ghost btn-xs mb-2 gap-1" onclick="Checkout.toggleAvailableAssets(this)">

@@ -209,9 +209,16 @@ input[type='password']::-webkit-credentials-auto-fill-button {
   -webkit-appearance: none;
   appearance: none;
 }
-.input:focus {
-  box-shadow: 0 0 0 1px var(--color-primary);
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):focus {
+  --field-focus: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
+  border-color: var(--field-focus);
+  box-shadow: inset 0 0 0 1px var(--field-focus);
   outline: none;
+}
+
+/* These inputs sit inside a wrapper that already shows focus. */
+:is(#global-search-input, .auth-field-input):focus {
+  box-shadow: none;
 }
 
 /* Light-mode-only contrast fix for the app's muted-text/lining scale.
@@ -714,7 +721,7 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
 }
 
 :is(#main-content, #content-header, #sidebar-nav, #modal-container)
-  :is(button, a[href], input, select, textarea, summary, [tabindex]):not(.auth-field-input):focus-visible {
+  :is(button, a[href], summary, input[type="checkbox"], input[type="radio"], [tabindex]:not(input, select, textarea)):focus-visible {
   outline: 2px solid color-mix(in oklab, var(--color-primary) 60%, var(--color-base-content));
   outline-offset: 2px;
 }
