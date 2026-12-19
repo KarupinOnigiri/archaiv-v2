@@ -209,16 +209,33 @@ input[type='password']::-webkit-credentials-auto-fill-button {
   -webkit-appearance: none;
   appearance: none;
 }
-:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):focus {
-  --field-focus: color-mix(in oklab, var(--color-primary) 65%, var(--color-base-content));
-  border-color: var(--field-focus);
-  box-shadow: inset 0 0 0 1px var(--field-focus);
+/* A bottom accent works in joined controls and while a native picker is open. */
+:is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is(:focus, :open),
+.field-with-icon:focus-within {
+  background-color: color-mix(in oklab, var(--color-primary) 5%, var(--color-base-100));
+  box-shadow: inset 0 -1px color-mix(in oklab, var(--color-primary) 75%, var(--color-base-100));
   outline: none;
 }
 
-/* These inputs sit inside a wrapper that already shows focus. */
-:is(#global-search-input, .auth-field-input):focus {
+.field-with-icon > input:focus {
+  background-color: transparent;
   box-shadow: none;
+}
+
+.field-with-icon.outline-error:focus-within {
+  outline: 2px solid var(--color-error);
+  outline-offset: 0;
+}
+
+@media (forced-colors: active) {
+  :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"]), select, textarea):is(:focus, :open),
+  .field-with-icon:focus-within {
+    border-block-end: 2px solid Highlight;
+  }
+
+  .field-with-icon > input:focus {
+    border-block-end: 0;
+  }
 }
 
 /* Light-mode-only contrast fix for the app's muted-text/lining scale.
@@ -465,14 +482,9 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   container-type: inline-size;
 }
 
-.compact-filter-toolbar .filter-search {
-  flex: 1 1 13rem;
-  min-width: min(100%, 9rem);
-  max-width: 28rem;
-}
-
-.worklist-toolbar.compact-filter-toolbar .filter-search {
-  flex: 0 1 clamp(10rem, 27cqi, 18rem);
+.filter-search {
+  width: min(100%, clamp(12rem, 24vw, 18rem));
+  flex: 0 0 auto;
 }
 
 .worklist-toolbar .worklist-status-select {

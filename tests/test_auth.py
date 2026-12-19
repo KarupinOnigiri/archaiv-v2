@@ -792,16 +792,12 @@ def test_reports_page_has_no_asset_valuation_widget(as_admin):
     assert "fetchAssetValuation" not in html
 
 
-def test_system_search_bar_is_wider_and_inits_rounded_corner_on_load(as_admin):
-    """Regression test: System's search box used to be w-64 (narrower than
-    warranted, since nothing else crowds this row unlike Inventory's) and
-    never called its own filterSystemCards('') once on load, so its right
-    corner started square (owned by the hidden clear button) instead of
-    rounded until the user typed and cleared something once."""
-    client, csrf, _ = as_admin
+def test_system_search_uses_tab_width_and_initializes_clear_button(as_admin):
+    """Use the shared tab search width and round the empty field on load."""
+    client, _, _ = as_admin
     resp = client.get("/system")
     html = resp.get_data(as_text=True)
-    assert 'id="system-search-wrap" class="join w-96' in html
+    assert 'id="system-search-wrap" class="join filter-search' in html
     assert "\nfilterSystemCards('');" in html
 
 
