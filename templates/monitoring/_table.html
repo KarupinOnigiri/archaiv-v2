@@ -44,7 +44,7 @@
   </thead>
   <tbody>
     {% for event in events %}
-    <tr class="border-t border-base-200 hover:bg-base-200/40 cursor-pointer {% if event.alarm_activated and not event.alarm_deactivated_at %}bg-error/5{% endif %}"
+    <tr id="detection-record-{{ event.id }}" data-record-row class="border-t border-base-200 hover:bg-base-200/40 cursor-pointer {% if event.alarm_activated and not event.alarm_deactivated_at %}bg-error/5{% endif %}"
         hx-get="/api/v1/monitoring/{{ event.id }}/details-modal"
         hx-trigger="click[!target.closest('button')]"
         hx-target="#modal-container"
@@ -52,7 +52,7 @@
       <td class="py-2 text-sm whitespace-nowrap truncate">{{ event.detected_at | format_date("%b %d, %Y") }}</td>
       <td class="py-2 text-sm whitespace-nowrap truncate text-base-content/70">{{ event.detected_at | format_date("%I:%M %p") }}</td>
       <td class="py-2 text-sm font-mono">
-        <button type="button" class="block w-full truncate text-left hover:underline"
+        <button type="button" id="detection-details-{{ event.id }}" data-record-focus class="block w-full truncate text-left hover:underline"
                 aria-label="Details for tag {{ event.rfid_tag_scanned }}"
                 title="{{ event.rfid_tag_scanned }}"
                 hx-get="/api/v1/monitoring/{{ event.id }}/details-modal"
@@ -97,8 +97,18 @@
     </tr>
     {% else %}
     <tr>
-      <td colspan="9" class="py-16 text-center text-sm text-base-content/50">No detection events match these filters.
-        <div>{{ empty_reset() }}</div>
+      <td colspan="9" class="py-12 text-center text-sm table-secondary">
+        {% if total_count %}
+          No detections on this page. Use the pagination controls below.
+        {% elif q or classification or ((since or until) and not is_today) %}
+          No detections match these filters.
+          <div>{{ empty_reset() }}</div>
+        {% elif is_today %}
+          No detections recorded today.
+          <div><button type="button" class="btn btn-ghost btn-xs text-primary mt-2" onclick="document.getElementById('monitoring-date-quick-all-btn').focus({ preventScroll: true }); applyMonitoringDateFilter('all')">View all time</button></div>
+        {% else %}
+          No detections recorded yet.
+        {% endif %}
       </td>
     </tr>
     {% endfor %}

@@ -1,4 +1,4 @@
-<div class="fixed inset-0 z-50 bg-black/20" onclick="if(event.target===this) this.remove()">
+<div data-record-details class="fixed inset-0 z-50 bg-black/20" onclick="if(event.target===this) this.remove()">
   <style>
     @keyframes sheet-slide-in-right {
       from { transform: translateX(100%); opacity: 0; }
@@ -94,7 +94,7 @@
       </div>
       <!-- ESC pill instead of an X icon - doubles as a hint that Escape closes it too, used on every modal header. -->
       <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all"
-              onclick="this.closest('.fixed').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">
+              data-record-close onclick="this.closest('.fixed').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">
         ESC
       </button>
     </div>

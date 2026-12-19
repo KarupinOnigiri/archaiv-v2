@@ -19,6 +19,7 @@
       {% if resume_session %}Scan more tools or review the items below.{% else %}Start with the member’s barcode.{% endif %}
     </p>
     <p data-role="group-tally" class="text-xs text-success font-medium mb-3 hidden"></p>
+    {% include "transactions/_scan_receipt.html" %}
 
     <!-- Step 1: start session -->
     <div data-role="step-member" class="{% if resume_session %}hidden{% endif %}">

@@ -231,6 +231,8 @@ def test_checkout_decrements_stock_and_logs_returned_transaction(as_admin, conn,
     assert add_item(client, csrf, session_id, asset_code, quantity=7).status_code == 201
     resp = finish(client, csrf, session_id)
     assert resp.status_code == 201, resp.get_json()
+    assert resp.get_json()["item_count"] == 7
+    assert resp.get_json()["due_date"] is None
 
     quantity = conn.execute("SELECT quantity FROM assets WHERE id = ?", (asset_id,)).fetchone()["quantity"]
     assert quantity == 43

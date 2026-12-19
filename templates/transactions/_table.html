@@ -46,7 +46,7 @@
 {% endmacro %}
 
 <div class="record-table-layout">
-<table role="table" class="table w-full table-fixed record-table" aria-label="Transactions" data-total-count="{{ total_count }}" data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
+<table role="table" class="table w-full table-fixed record-table record-table-loans" aria-label="Transactions" data-total-count="{{ total_count }}" data-sort-by="{{ sort_by }}" data-sort-dir="{{ sort_dir }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
   <colgroup>
     <col class="record-table-select-column">
     <col>
@@ -74,7 +74,7 @@
   </thead>
   <tbody role="rowgroup">
     {% for txn in transactions %}
-    <tr role="row" class="record-table-row cursor-pointer {% if txn.is_overdue %}record-table-overdue{% endif %}"
+    <tr role="row" id="loan-record-{{ txn.id }}" data-record-row class="record-table-row cursor-pointer {% if txn.is_overdue %}record-table-overdue{% endif %}"
         hx-get="/api/v1/transactions/{{ txn.id }}/details-modal"
         hx-target="#modal-container"
         hx-swap="innerHTML"
@@ -87,10 +87,16 @@
         {% endif %}
       </td>
       <td role="cell" class="record-table-identity-cell">
+        {% if txn.status == 'borrowed' %}
+        <button type="button" data-record-focus class="record-table-name text-left hover:underline"
+                aria-label="Details for {{ txn.asset_name }}"
+                hx-get="/api/v1/transactions/{{ txn.id }}/details-modal" hx-target="#modal-container" hx-swap="innerHTML">{{ txn.asset_name }}</button>
+        {% else %}
         <div class="record-table-name">{{ txn.asset_name }}</div>
+        {% endif %}
         <div class="record-table-meta">{{ txn.asset_code }}</div>
       </td>
-      <td role="cell" data-label="Borrower">
+      <td role="cell" data-label="Borrower" class="record-table-card-borrower">
         {{ full_name(txn.first_name, txn.last_name, txn.middle_name, txn.suffix) }}
         {% if txn.borrowed_by_username %}
         <div class="record-table-meta">Checked out by {{ txn.borrowed_by_username }}</div>
@@ -99,7 +105,7 @@
       <td role="cell" data-label="Due date" class="record-table-number {% if txn.status == 'borrowed' %}record-table-due{% endif %}">
         {{ timestamp(txn.due_date) }}
       </td>
-      <td role="cell" data-label="Status">
+      <td role="cell" data-label="Status" class="record-table-card-status">
         {% if txn.is_overdue %}
         <span class="record-table-status record-table-status-error">Overdue</span>
         {% elif txn.status == 'borrowed' %}
@@ -138,7 +144,7 @@
           </button>
           <ul tabindex="0" class="dropdown-content menu menu-sm bg-base-100 rounded-box shadow border border-base-300 mt-2 w-44 p-2 z-50">
             <li>
-              <a class="flex items-center gap-2" hx-get="/api/v1/transactions/{{ txn.id }}/details-modal" hx-target="#modal-container" hx-swap="innerHTML">{{ icon_eye() }} Details</a>
+              <button type="button" class="flex items-center gap-2" hx-get="/api/v1/transactions/{{ txn.id }}/details-modal" hx-target="#modal-container" hx-swap="innerHTML">{{ icon_eye() }} Details</button>
             </li>
             <li>
               <a class="flex items-center gap-2" hx-get="/api/v1/transactions/{{ txn.id }}/renew-form" hx-target="#modal-container" hx-swap="innerHTML">{{ icon_clock() }} Extend due date</a>
@@ -146,7 +152,7 @@
           </ul>
         </div>
         {% else %}
-        <button type="button" class="btn btn-ghost btn-sm record-table-action"
+        <button type="button" data-record-focus class="btn btn-ghost btn-sm record-table-action"
                 aria-label="Details for {{ txn.asset_name }}"
                 hx-get="/api/v1/transactions/{{ txn.id }}/details-modal" hx-target="#modal-container" hx-swap="innerHTML">
           Details

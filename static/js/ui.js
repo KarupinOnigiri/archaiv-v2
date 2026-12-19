@@ -1371,6 +1371,47 @@ document.body.addEventListener('htmx:afterSwap', function (evt) {
   clearInputAfterError(evt.detail.elt);
 });
 
+// Restore the record's focus even if a live table replaced the original row.
+const recordDetailRequests = new WeakMap();
+document.body.addEventListener('htmx:beforeRequest', (event) => {
+  const { elt, target, xhr } = event.detail;
+  if (target?.id !== 'modal-container' || !elt.getAttribute('hx-get')?.endsWith('/details-modal')) return;
+  const row = elt.closest('[data-record-row]');
+  if (!row) return;
+  const table = row.closest('[data-record-search]');
+  const scroller = table.querySelector('.monitoring-table-scroll');
+  recordDetailRequests.set(xhr, {
+    rowId: row.id,
+    table,
+    trigger: elt.matches('[data-record-focus]') ? elt : row.querySelector('[data-record-focus]'),
+    scroller,
+    left: scroller?.scrollLeft,
+    top: scroller?.scrollTop,
+  });
+});
+
+document.body.addEventListener('htmx:afterSwap', (event) => {
+  const context = recordDetailRequests.get(event.detail.xhr);
+  if (!context) return;
+  const host = event.detail.target;
+  const details = host.querySelector(':scope > [data-record-details]');
+  if (!details) return;
+  const observer = new MutationObserver(() => {
+    if (host.contains(details) && (!details.matches('dialog') || details.open)) return;
+    observer.disconnect();
+    if (!context.table.isConnected || host.querySelector(':scope > :is(dialog[open], .modal-open, .fixed.inset-0)')) return;
+    if (context.scroller && !context.scroller.isConnected) {
+      context.table.querySelector('.monitoring-table-scroll')?.scrollTo(context.left, context.top);
+    }
+    const target = context.trigger?.isConnected ? context.trigger
+      : document.getElementById(context.rowId)?.querySelector('[data-record-focus]');
+    (target || document.getElementById(context.table.dataset.recordSearch))?.focus({ preventScroll: true });
+  });
+  observer.observe(host, { childList: true });
+  if (details.matches('dialog')) observer.observe(details, { attributes: true, attributeFilter: ['open'] });
+  details.querySelector('[data-record-close]')?.focus({ preventScroll: true });
+});
+
 async function saveAccountPreference(input, field, value) {
   const row = input.closest('[data-account-preference]');
   const status = row.querySelector('[data-preference-status]');
@@ -2086,6 +2127,16 @@ window.generateClientId = function () {
 // Attached to window (not just `const Checkout = ...`) because htmx's "js:" hx-vals expressions
 // run through `new Function(...)`, which can only see true globals - a plain const would be
 // invisible to hx-trigger="click[Checkout.countOk()]" even though onclick="" can see it fine.
+function showScanReceipt(dialog, title, member, note = '', needsReview = false) {
+  const receipt = dialog.querySelector('[data-role="scan-receipt"]');
+  for (const token of ['border-warning/30', 'bg-warning/5']) receipt.classList.toggle(token, needsReview);
+  for (const token of ['border-success/30', 'bg-success/5']) receipt.classList.toggle(token, !needsReview);
+  receipt.querySelector('[data-role="receipt-title"]').textContent = title;
+  receipt.querySelector('[data-role="receipt-member"]').textContent = member;
+  receipt.querySelector('[data-role="receipt-note"]').textContent = note;
+  receipt.classList.remove('hidden');
+}
+
 window.Checkout = (function () {
   const state = new Map();
   const MAX_CONCURRENT_CHECKOUTS = 4;
@@ -2289,6 +2340,7 @@ window.Checkout = (function () {
         s.sessionId = data.checkout_session_id;
         s.memberFirstName = data.member_first_name;
         s.memberBarcode = barcode;
+        fieldOf(clientId, 'scan-receipt').classList.add('hidden');
         fieldOf(clientId, 'member-barcode-label').textContent = `${data.member_first_name} \u00b7 ${barcode}`;
         fieldOf(clientId, 'step-member').classList.add('hidden');
         fieldOf(clientId, 'step-cart').classList.remove('hidden');
@@ -2992,7 +3044,11 @@ window.Checkout = (function () {
 
         s.sessionId = null;
         s.completedCount += 1;
-        showToast(data.message || 'Checkout complete', 'success');
+        const count = data.item_count;
+        const due = data.due_date && new Date(data.due_date.replace(' ', 'T'));
+        const dueNote = due && !Number.isNaN(due.getTime())
+          ? `Loan due ${due.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}.` : '';
+        showScanReceipt(dialogOf(clientId), `Checked out ${count} item${count === 1 ? '' : 's'}`, data.member_name, dueNote);
         document.body.dispatchEvent(new Event('transactions-refreshed', { bubbles: true }));
         // Every scanned asset just flipped reserved -> borrowed - the
         // Inventory table (if it's the page underneath, or the next page

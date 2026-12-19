@@ -889,3 +889,34 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+@container (max-width: 46rem) {
+  :is(.record-table-inventory, .record-table-loans) .record-table-row {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  }
+
+  :is(.record-table-inventory, .record-table-loans) .record-table-row > .record-table-identity-cell {
+    grid-area: 1 / 1;
+    align-self: center;
+    padding-inline-end: 0;
+    overflow-wrap: anywhere;
+  }
+
+  :is(.record-table-inventory, .record-table-loans) .record-table-row > .record-table-card-status {
+    grid-area: 1 / 2;
+    padding-inline-end: 1.5rem;
+  }
+
+  .record-table-loans .record-table-card-borrower {
+    grid-area: 2 / 1;
+    overflow-wrap: anywhere;
+  }
+
+  .record-table-loans .record-table-actions-cell {
+    grid-column: 1 / -1;
+  }
+
+  .record-table-loans .record-table-actions {
+    justify-content: flex-start;
+  }
+}

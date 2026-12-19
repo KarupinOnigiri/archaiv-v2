@@ -1027,8 +1027,16 @@ def test_table_search_matches_borrower_name(
 def test_table_search_no_match_shows_empty_state(as_admin, conn):
     client, csrf, _ = as_admin
     enable_monitoring(conn)
+    from datetime import date
+
+    today = date.today().isoformat()
+    resp = client.get("/api/v1/monitoring/table", query_string={"since": today, "until": today})
+    assert b"No detections recorded today." in resp.data
+    assert b"View all time" in resp.data
+
     resp = client.get("/api/v1/monitoring/table?q=NoSuchThingAtAll")
-    assert b"No detection events match these filters." in resp.data
+    assert b"No detections match these filters." in resp.data
+    assert b"Reset filters" in resp.data
 
 
 def test_table_sort_by_asset_name_ascending(as_admin, conn, category_id, monkeypatch):

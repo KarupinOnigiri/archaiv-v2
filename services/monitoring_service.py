@@ -8,6 +8,7 @@ routes/monitoring.py's record endpoint, nga mo-forward diretso ani.
 
 import logging
 import math
+from datetime import date
 
 from flask import jsonify
 
@@ -479,6 +480,9 @@ def get_monitoring_table_context(conn, args, limit, offset):
         params + [limit, offset],
     ).fetchall()
 
+    since = args.get("since", "")
+    until = args.get("until", "")
+    today = date.today().isoformat()
     return {
         "events": events,
         "total_count": total_count,
@@ -488,8 +492,9 @@ def get_monitoring_table_context(conn, args, limit, offset):
         "sort_by": sort_by,
         "sort_dir": sort_dir,
         "q": args.get("q", ""),
-        "since": args.get("since", ""),
-        "until": args.get("until", ""),
+        "since": since,
+        "until": until,
+        "is_today": since == until == today,
     }, None
 
 

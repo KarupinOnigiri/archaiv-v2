@@ -164,7 +164,7 @@
         <span id="monitoring-refresh-error" class="hidden ml-2 text-warning font-medium" role="status">Refresh failed. Showing the last available log.</span>
       </div>
     </div>
-    <div id="monitoring-table-container" data-reset-filters="clear-filters-btn"
+    <div id="monitoring-table-container" data-reset-filters="clear-filters-btn" data-record-search="monitoring-search"
          hx-get="/api/v1/monitoring/table"
          hx-trigger="load"
          hx-target="#monitoring-table-container"
@@ -622,7 +622,10 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
   // whole class of "the dropdown I just opened vanished" problem, not
   // just the one case of actually changing the value (already handled by
   // the htmx-request check above for the moment right after a change).
-  if (container.contains(document.activeElement)) return;
+  const focused = document.activeElement;
+  // HTMX restores the stable ID of a focused detection button after swapping.
+  if (container.contains(focused) && !focused.matches('[data-record-focus]')) return;
+  if (document.querySelector('#event-details-modal[open]')) return;
   // Also skip while the search box has focus - it lives OUTSIDE this
   // container (in the filter row above it), so it isn't caught by the
   // contains() check above, but it has its own version of the same race:
@@ -635,7 +638,13 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
   // even though nothing is technically "wrong" a second later.
   if (document.activeElement === document.getElementById('monitoring-search')) return;
   tableBusy = true;
-  try { await refreshMonitoringTableOnly(true); }
+  const scroller = container.querySelector('.monitoring-table-scroll');
+  const left = scroller?.scrollLeft || 0;
+  const top = scroller?.scrollTop || 0;
+  try {
+    await refreshMonitoringTableOnly(true);
+    if (left || top) container.querySelector('.monitoring-table-scroll')?.scrollTo(left, top);
+  }
   catch { error.classList.remove('hidden'); }
   finally { tableBusy = false; }
 }, 1000);

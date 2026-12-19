@@ -22,6 +22,7 @@
               onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
     </div>
     <p id="return-scan-step-hint" class="text-sm text-base-content/70 mb-3" aria-live="polite">Start with the member’s barcode.</p>
+    {% include "transactions/_scan_receipt.html" %}
 
     <!-- Step 1: identify the returning member -->
     <div id="return-scan-step-member">
@@ -93,7 +94,7 @@
     <div class="modal-action">
       <span id="return-scan-selection" class="hidden mr-auto self-center text-sm font-medium text-base-content/70"
             role="status"><span id="return-scan-count">0</span> selected</span>
-      <button type="button" class="btn btn-sm" onclick="this.closest('.modal').remove()">Cancel</button>
+      <button type="button" id="return-scan-cancel-btn" class="btn btn-sm" onclick="this.closest('.modal').remove()">Cancel</button>
       <button type="button" id="return-scan-complete-btn" class="btn btn-primary btn-sm hidden" disabled
               onclick="returnScanComplete()">Complete Return</button>
     </div>
@@ -153,18 +154,24 @@ async function returnScanStart() {
     }
 
     ReturnScanState.memberBarcode = barcode;
+    ReturnScanState.memberName = data.member_name;
     ReturnScanState.loans = data.loans;
     ReturnScanState.checked = new Set();
     ReturnScanState.conditions = new Map();
 
     document.getElementById('return-scan-step-member').classList.add('hidden');
+    memberInput.closest('dialog').querySelector('[data-role="scan-receipt"]').classList.add('hidden');
     document.getElementById('return-scan-step-cart').classList.remove('hidden');
+    document.getElementById('return-scan-pending-verify-hint').classList.add('hidden');
+    document.getElementById('return-scan-item-error').classList.add('hidden');
+    renderScanMatch(memberInput.closest('dialog').querySelector('[data-role="scan-match"]'), null);
     document.getElementById('return-scan-step-hint').textContent = data.loans.length
       ? 'Scan each tool or select it from the member’s loans below.'
       : 'This member has nothing currently borrowed.';
     document.getElementById('return-scan-member-label').textContent = `${data.member_name} · ${barcode}`;
     document.getElementById('return-scan-complete-btn').classList.remove('hidden');
     document.getElementById('return-scan-selection').classList.remove('hidden');
+    document.getElementById('return-scan-cancel-btn').textContent = 'Cancel';
 
     renderReturnScanChecklist();
     document.getElementById('return-scan-asset-input').focus();
@@ -427,9 +434,9 @@ function renderReturnScanChecklist() {
 }
 
 async function returnScanComplete() {
-  if (ReturnScanState.checked.size === 0) return;
-
   const btn = document.getElementById('return-scan-complete-btn');
+  if (btn.disabled || ReturnScanState.scanInProgress || ReturnScanState.checked.size === 0) return;
+  const dialog = btn.closest('dialog');
   const errorEl = document.getElementById('return-scan-complete-error');
   const remarks = document.getElementById('return-scan-remarks-input').value.trim();
 
@@ -456,6 +463,13 @@ async function returnScanComplete() {
       }),
     });
     const data = await res.json();
+    if (!dialog.isConnected) {
+      if (res.ok) {
+        document.body.dispatchEvent(new Event('transactions-refreshed', { bubbles: true }));
+        document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
+      }
+      return;
+    }
 
     if (!res.ok) {
       if (res.status === 401) { showSessionTimeoutModal(); return; }
@@ -466,8 +480,24 @@ async function returnScanComplete() {
       return;
     }
 
-    document.getElementById('return-scan-modal').remove();
-    showToast(data.message || 'Items returned successfully', 'success');
+    const returned = data.returned.length;
+    const skipped = data.skipped.length;
+    const title = returned ? `Returned ${returned} item${returned === 1 ? '' : 's'}` : 'No items were returned';
+    const note = skipped ? `${skipped} item${skipped === 1 ? ' was' : 's were'} skipped. Check Borrow & Return.` : '';
+    showScanReceipt(dialog, title, ReturnScanState.memberName, note, skipped > 0);
+    ReturnScanState = { checked: new Set(), conditions: new Map(), scanInProgress: false, membersLoaded: false };
+    document.getElementById('return-scan-step-cart').classList.add('hidden');
+    document.getElementById('return-scan-step-member').classList.remove('hidden');
+    document.getElementById('return-scan-selection').classList.add('hidden');
+    document.getElementById('return-scan-members-panel').classList.add('hidden');
+    document.getElementById('return-scan-step-hint').textContent = 'Scan the next member’s barcode to continue.';
+    document.getElementById('return-scan-cancel-btn').textContent = 'Finish';
+    btn.classList.add('hidden');
+    btn.classList.remove('btn-disabled');
+    for (const id of ['return-scan-member-input', 'return-scan-asset-input', 'return-scan-remarks-input', 'return-scan-members-filter']) {
+      document.getElementById(id).value = '';
+    }
+    document.getElementById('return-scan-member-input').focus();
     document.body.dispatchEvent(new Event('transactions-refreshed', { bubbles: true }));
     document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
   } catch (err) {

@@ -195,7 +195,7 @@
 
     <div class="relative">
       {{ result_count('transaction-table-container', True) }}
-      <div id="transaction-table-container" data-reset-filters="clear-filters-btn"
+      <div id="transaction-table-container" data-reset-filters="clear-filters-btn" data-record-search="transaction-search"
            hx-get="/api/v1/transactions/table"
            hx-trigger="transactions-refreshed from:body"
            hx-target="#transaction-table-container"

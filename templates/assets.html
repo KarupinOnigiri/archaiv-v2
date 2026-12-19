@@ -300,7 +300,7 @@
 
     <div class="relative">
       {{ result_count('asset-table-container', True) }}
-      <div id="asset-table-container" data-reset-filters="clear-filters-btn"
+      <div id="asset-table-container" data-reset-filters="clear-filters-btn" data-record-search="asset-search"
            hx-get="/api/v1/assets"
            hx-trigger="assets-refreshed from:body"
            hx-target="#asset-table-container"

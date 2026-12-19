@@ -1818,7 +1818,13 @@ def finish_checkout_session(conn, session_id, staff_id, due_date, default_loan_d
         ),
     )
 
-    return {"message": "Checkout complete", "items_borrowed": len(items)}, None
+    return {
+        "message": "Checkout complete",
+        "items_borrowed": len(items),
+        "item_count": sum(item["quantity"] for item in items),
+        "member_name": full_name(member["first_name"], member["last_name"], member["middle_name"], member["suffix"]),
+        "due_date": due_date if borrowable_item_count else None,
+    }, None
 
 
 def cancel_checkout_session(conn, session_id, staff_id):
