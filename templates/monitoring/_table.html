@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% macro sort_header(label, col, width) %}
 {% set next_dir = "desc" if (sort_by == col and sort_dir == "asc") else "asc" %}
 {% set is_active = (sort_by == col) %}
@@ -96,7 +97,9 @@
     </tr>
     {% else %}
     <tr>
-      <td colspan="9" class="py-16 text-center text-sm text-base-content/50">No detection events match these filters.</td>
+      <td colspan="9" class="py-16 text-center text-sm text-base-content/50">No detection events match these filters.
+        <div>{{ empty_reset() }}</div>
+      </td>
     </tr>
     {% endfor %}
   </tbody>

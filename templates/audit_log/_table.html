@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 <!-- table-fixed + explicit colgroup so columns don't shift width between
      requests as row content changes length - reads as the table "jumping"
      otherwise. -->
@@ -55,7 +56,9 @@
     </tr>
     {% else %}
     <tr>
-      <td colspan="5" class="py-16 text-center text-sm text-base-content/50">No activity matches these filters.</td>
+      <td colspan="5" class="py-16 text-center text-sm text-base-content/50">No activity matches these filters.
+        <div>{{ empty_reset() }}</div>
+      </td>
     </tr>
     {% endfor %}
   </tbody>

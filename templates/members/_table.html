@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% from "_icons.html" import icon_eye, icon_edit, icon_trash, icon_shield_alert, icon_shield_check, icon_user_check %}
 
 {% set can_manage = g.staff.role in ["admin", "in_charge"] %}
@@ -159,6 +160,7 @@
     <tr>
       <td colspan="9" class="py-12 text-center text-sm text-base-content/50">
         No members match these filters.
+        <div>{{ empty_reset() }}</div>
       </td>
     </tr>
     {% endfor %}

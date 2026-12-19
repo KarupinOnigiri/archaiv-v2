@@ -21,10 +21,11 @@
       <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
               onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
     </div>
-    <p id="return-scan-step-hint" class="text-sm text-base-content/60 mb-3">Scan or enter the member's barcode to start.</p>
+    <p id="return-scan-step-hint" class="text-sm text-base-content/70 mb-3" aria-live="polite">Start with the member’s barcode.</p>
 
     <!-- Step 1: identify the returning member -->
     <div id="return-scan-step-member">
+      <label for="return-scan-member-input" class="block mb-2 text-sm font-semibold">Scan member</label>
       <div class="join w-full">
         <input type="text" id="return-scan-member-input" autofocus
                class="input input-bordered input-sm join-item w-full"
@@ -58,8 +59,8 @@
          auto-check the matching row -->
     <div id="return-scan-step-cart" class="hidden">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-sm text-base-content/60">Member: <span id="return-scan-member-label" class="font-medium text-base-content"></span></span>
-        <span class="text-xs text-base-content/50"><span id="return-scan-count">0</span> selected</span>
+        <label for="return-scan-asset-input" class="text-sm font-semibold">Scan tool</label>
+        <span id="return-scan-member-label" class="text-xs text-base-content/70 truncate ml-2"></span>
       </div>
 
       <div class="join w-full mb-1">
@@ -70,13 +71,13 @@
         <button type="button" class="btn btn-outline btn-sm join-item" onclick="returnScanAddItem()">Scan</button>
       </div>
       {% include "transactions/_scan_match.html" %}
+      <div id="return-scan-item-error" class="text-error text-sm mt-1 mb-2 hidden" role="alert"></div>
       <p id="return-scan-pending-verify-hint" class="text-xs text-info mb-2 hidden">
         Tap the tool's RFID tag to verify the match, or
         <button type="button" class="link link-hover font-medium" onclick="returnScanSkipRfidVerify()">check it in without verifying</button>.
       </p>
-      <div id="return-scan-item-error" class="text-error text-sm mb-2 hidden"></div>
-
-      <ul id="return-scan-cart-list" class="space-y-1 max-h-56 overflow-y-auto mb-3"></ul>
+      <h4 id="return-review-items" class="text-sm font-semibold mt-3 mb-2">Review items</h4>
+      <ul id="return-scan-cart-list" aria-labelledby="return-review-items" class="space-y-1 max-h-56 overflow-y-auto mb-3"></ul>
 
       <div class="form-control">
         <label class="label py-1" for="return-scan-remarks-input">
@@ -90,6 +91,8 @@
     </div>
 
     <div class="modal-action">
+      <span id="return-scan-selection" class="hidden mr-auto self-center text-sm font-medium text-base-content/70"
+            role="status"><span id="return-scan-count">0</span> selected</span>
       <button type="button" class="btn btn-sm" onclick="this.closest('.modal').remove()">Cancel</button>
       <button type="button" id="return-scan-complete-btn" class="btn btn-primary btn-sm hidden" disabled
               onclick="returnScanComplete()">Complete Return</button>
@@ -157,10 +160,11 @@ async function returnScanStart() {
     document.getElementById('return-scan-step-member').classList.add('hidden');
     document.getElementById('return-scan-step-cart').classList.remove('hidden');
     document.getElementById('return-scan-step-hint').textContent = data.loans.length
-      ? 'Check off what came back, or scan each tool as it does.'
+      ? 'Scan each tool or select it from the member’s loans below.'
       : 'This member has nothing currently borrowed.';
     document.getElementById('return-scan-member-label').textContent = `${data.member_name} · ${barcode}`;
     document.getElementById('return-scan-complete-btn').classList.remove('hidden');
+    document.getElementById('return-scan-selection').classList.remove('hidden');
 
     renderReturnScanChecklist();
     document.getElementById('return-scan-asset-input').focus();
@@ -275,7 +279,7 @@ async function returnScanAddItem() {
   hint.classList.add('hidden');
   input.readOnly = true;
   input.value = '';
-  renderScanMatch(card, null);
+  if (!pending) renderScanMatch(card, null);
 
   try {
     let data = pending?.asset;
@@ -288,6 +292,9 @@ async function returnScanAddItem() {
       if (res.status === 401) { showSessionTimeoutModal(); return; }
       if (!res.ok) {
         errorEl.textContent = data.error || 'Asset not found.';
+        if (data.code === 'verification_mismatch') {
+          errorEl.textContent += ' Scan the tool’s barcode to try again.';
+        }
         errorEl.classList.remove('hidden');
         return;
       }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_table_feedback.html" import result_count %}
 {% from "_reset_filters.html" import reset_filters %}
 {% from "_filter_disclosure.html" import filter_disclosure %}
 {% block content %}
@@ -156,7 +157,14 @@
       </div>
     </div>
 
-    <div id="monitoring-table-container"
+    <div class="flex flex-wrap justify-between items-start gap-x-4">
+      {{ result_count('monitoring-table-container') }}
+      <div class="mb-2 text-xs text-base-content/70 tabular-nums">
+        <span id="monitoring-refresh-time">Waiting for first refresh</span>
+        <span id="monitoring-refresh-error" class="hidden ml-2 text-warning font-medium" role="status">Refresh failed. Showing the last available log.</span>
+      </div>
+    </div>
+    <div id="monitoring-table-container" data-reset-filters="clear-filters-btn"
          hx-get="/api/v1/monitoring/table"
          hx-trigger="load"
          hx-target="#monitoring-table-container"
@@ -576,11 +584,24 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
 // visible - no point hitting the DB every second while looking at Trends.
 (function startLogPolling() {
   const view = document.getElementById('monitoring-log-view');
+  const container = document.getElementById('monitoring-table-container');
+  const time = document.getElementById('monitoring-refresh-time');
+  const error = document.getElementById('monitoring-refresh-error');
+  const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
+
+  function updateRefreshStatus(e) {
+    if (e.detail.target !== container) return;
+    error.classList.toggle('hidden', e.detail.successful);
+    if (e.detail.successful) {
+      time.textContent = 'Last updated ' + clock.format(new Date());
+    }
+  }
+
+  document.body.addEventListener('htmx:afterRequest', updateRefreshStatus);
   let tableBusy = false;
   const tableTimer = setInterval(async function () {
   if (document.hidden || !view.isConnected || tableBusy) return;
   if (document.getElementById('monitoring-log-view').classList.contains('hidden')) return;
-  const container = document.getElementById('monitoring-table-container');
   // Skip this tick entirely if a REAL user-triggered request (page-size
   // change, sort click, filter change, search) is already in flight against
   // this same container - htmx tags an element 'htmx-request' for the
@@ -615,6 +636,7 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
   if (document.activeElement === document.getElementById('monitoring-search')) return;
   tableBusy = true;
   try { await refreshMonitoringTableOnly(true); }
+  catch { error.classList.remove('hidden'); }
   finally { tableBusy = false; }
 }, 1000);
 
@@ -630,6 +652,7 @@ function updateCounts(event) {
     if (!e.detail.elt.contains(view)) return;
     clearInterval(tableTimer);
     document.body.removeEventListener('monitoringCounts', updateCounts);
+    document.body.removeEventListener('htmx:afterRequest', updateRefreshStatus);
     document.removeEventListener('htmx:beforeCleanupElement', cleanup);
   });
 })();

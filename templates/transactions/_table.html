@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% from "_icons.html" import icon_eye, icon_clock %}
 
 {% macro sort_header(label, col) %}
@@ -154,6 +155,7 @@
         {% elif status_filter == "borrowed" %}No active loans found.
         {% elif status_filter == "returned" %}No returned transactions found.
         {% else %}No transactions found.{% endif %}
+        <div>{{ empty_reset() }}</div>
       </td>
     </tr>
     {% endfor %}

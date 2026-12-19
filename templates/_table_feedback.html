@@ -1,0 +1,12 @@
+{% macro result_count(table_id, indicator=False) %}
+<div class="flex items-center gap-2 mb-2 min-h-4">
+  <p data-results-for="{{ table_id }}" class="text-xs text-base-content/70 tabular-nums" role="status"></p>
+  {% if indicator %}
+  <span id="table-spinner" class="htmx-indicator loading loading-spinner loading-xs text-primary" aria-hidden="true"></span>
+  {% endif %}
+</div>
+{% endmacro %}
+
+{% macro empty_reset() %}
+<button type="button" data-empty-reset class="btn btn-ghost btn-xs text-primary mt-2 hidden">Reset filters</button>
+{% endmacro %}

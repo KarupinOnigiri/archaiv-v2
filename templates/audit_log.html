@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_table_feedback.html" import result_count %}
 {% from "_reset_filters.html" import reset_filters %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
@@ -92,7 +93,8 @@
       </div>
     </div>
 
-    <div id="audit-log-table-container"
+    {{ result_count('audit-log-table-container') }}
+    <div id="audit-log-table-container" data-reset-filters="audit-clear-filters-btn"
          hx-get="/api/v1/audit-log/table"
          hx-trigger="load"
          hx-target="#audit-log-table-container"

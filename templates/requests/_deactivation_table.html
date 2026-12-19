@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% from "_icons.html" import icon_shield_check, icon_shield_alert, icon_eye %}
 
 <table class="table table-sm w-full" data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
@@ -102,7 +103,9 @@
     </tr>
     {% else %}
     <tr>
-      <td colspan="8" class="py-16 text-center text-sm text-base-content/50">No admin deactivation requests match this filter.</td>
+      <td colspan="8" class="py-16 text-center text-sm text-base-content/50">No admin deactivation requests match this filter.
+        <div>{{ empty_reset() }}</div>
+      </td>
     </tr>
     {% endfor %}
   </tbody>

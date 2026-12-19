@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_table_feedback.html" import result_count %}
 {% from "_reset_filters.html" import reset_filters %}
 {% from "_filter_disclosure.html" import filter_disclosure %}
 {% block content %}
@@ -298,10 +299,8 @@
     </div>
 
     <div class="relative">
-      <div id="table-spinner" class="htmx-indicator absolute inset-0 z-10 flex items-center justify-center bg-base-100/60 rounded-lg">
-        <span class="loading loading-spinner loading-md text-primary"></span>
-      </div>
-      <div id="asset-table-container"
+      {{ result_count('asset-table-container', True) }}
+      <div id="asset-table-container" data-reset-filters="clear-filters-btn"
            hx-get="/api/v1/assets"
            hx-trigger="assets-refreshed from:body"
            hx-target="#asset-table-container"

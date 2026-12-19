@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% from "_icons.html" import icon_eye, icon_edit, icon_shield_alert, icon_shield_check, icon_trash, icon_user_check %}
 
 {% set can_manage = staff.role == "admin" %}
@@ -247,6 +248,7 @@
     <tr>
       <td colspan="10" class="py-12 text-center text-sm text-base-content/50">
         No staff accounts match these filters.
+        <div>{{ empty_reset() }}</div>
       </td>
     </tr>
     {% endfor %}

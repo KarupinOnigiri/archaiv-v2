@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_table_feedback.html" import result_count %}
 {% from "_reset_filters.html" import reset_filters %}
 {% block content %}
 <div class="pt-6 pr-[1.875rem] pb-6 pl-6 space-y-6">
@@ -80,7 +81,8 @@
         {{ reset_filters('clear-unrestriction-filters-btn', "clearAllRequestsFilters('unrestriction')", 'clear-unrestriction-filters-count') }}
       </div>
 
-      <div id="unrestriction-table-container"
+      {{ result_count('unrestriction-table-container') }}
+      <div id="unrestriction-table-container" data-reset-filters="clear-unrestriction-filters-btn"
            hx-get="/api/v1/unrestriction-requests"
            hx-trigger="load"
            hx-target="#unrestriction-table-container"
@@ -139,7 +141,8 @@
         {{ reset_filters('clear-deactivation-filters-btn', "clearAllRequestsFilters('deactivation')", 'clear-deactivation-filters-count') }}
       </div>
 
-      <div id="deactivation-table-container"
+      {{ result_count('deactivation-table-container') }}
+      <div id="deactivation-table-container" data-reset-filters="clear-deactivation-filters-btn"
            hx-get="/api/v1/admin-deactivation-requests"
            hx-trigger="load"
            hx-target="#deactivation-table-container"

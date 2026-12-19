@@ -212,9 +212,39 @@ function formatDateTime12h(raw, opts) {
     }
   });
 
+  const resultNumberFormat = new Intl.NumberFormat();
+
+  function syncTableFeedback(container) {
+    const count = container.querySelector('[data-total-count]');
+    const label = document.querySelector(`[data-results-for="${container.id}"]`);
+    if (count && label) {
+      const total = Number(count.dataset.totalCount);
+      const text = `${resultNumberFormat.format(total)} result${total === 1 ? '' : 's'}`;
+      if (label.textContent !== text) label.textContent = text;
+    }
+    const reset = document.getElementById(container.dataset.resetFilters);
+    container.querySelector('[data-empty-reset]')?.classList.toggle(
+      'hidden', !reset || reset.classList.contains('hidden')
+    );
+  }
+
+  document.body.addEventListener('click', function (e) {
+    const button = e.target.closest('[data-empty-reset]');
+    const container = button?.closest('[data-reset-filters]');
+    if (container) document.getElementById(container.dataset.resetFilters)?.click();
+  });
+
+  setTimeout(() => document.querySelectorAll('[data-reset-filters]').forEach(syncTableFeedback), 0);
+
   document.body.addEventListener('htmx:afterSwap', function (e) {
     if (typeof window.pageAfterSwapHandler === 'function') {
       window.pageAfterSwapHandler(e);
+    }
+    const target = e.detail?.target;
+    if (target?.matches('[data-reset-filters]')) {
+      syncTableFeedback(target);
+    } else if (target?.id === 'main-content') {
+      setTimeout(() => target.querySelectorAll('[data-reset-filters]').forEach(syncTableFeedback), 0);
     }
   });
 
@@ -2133,7 +2163,7 @@ document.body.addEventListener('htmx:responseError', function (evt) {
     showSessionTimeoutModal();
     return;
   }
-  if (evt.target && evt.target.closest('[data-passive-region]')) {
+  if (evt.target?.closest('[data-passive-region]') || evt.detail.requestConfig?.headers?.['X-Monitoring-Poll'] === '1') {
     console.warn('Passive region request failed:', evt.detail);
     return;
   }
@@ -2143,7 +2173,7 @@ document.body.addEventListener('htmx:responseError', function (evt) {
   showToast(message, 'error');
 });
 document.body.addEventListener('htmx:sendError', function (evt) {
-  if (evt.target && evt.target.closest('[data-passive-region]')) {
+  if (evt.target?.closest('[data-passive-region]') || evt.detail.requestConfig?.headers?.['X-Monitoring-Poll'] === '1') {
     console.warn('Passive region request failed to send:', evt.detail);
     return;
   }
@@ -2327,8 +2357,9 @@ window.Checkout = (function () {
         fieldOf(clientId, 'member-barcode-label').textContent = `${data.member_first_name} \u00b7 ${barcode}`;
         fieldOf(clientId, 'step-member').classList.add('hidden');
         fieldOf(clientId, 'step-cart').classList.remove('hidden');
-        fieldOf(clientId, 'step-hint').textContent = 'Scan each tool being borrowed, then complete checkout.';
+        fieldOf(clientId, 'step-hint').textContent = 'Scan each tool, then review the items below.';
         fieldOf(clientId, 'complete-btn').classList.remove('hidden');
+        fieldOf(clientId, 'cart-count').classList.remove('hidden');
         fieldOf(clientId, 'minimize-btn').classList.remove('hidden');
         fieldOf(clientId, 'cancel-btn').textContent = 'Cancel';
         fieldOf(clientId, 'asset-code-input').focus();
@@ -2479,7 +2510,7 @@ window.Checkout = (function () {
       const s = state.get(clientId);
       const errorEl = fieldOf(clientId, 'item-error');
       errorEl.classList.add('hidden');
-      renderScanMatch(fieldOf(clientId, 'scan-match'), null);
+      if (!rfidCode) renderScanMatch(fieldOf(clientId, 'scan-match'), null);
       if (!assetCode || !s.sessionId) return false;
 
       // Renders the cart row from whatever response eventually comes back -
@@ -2625,6 +2656,9 @@ window.Checkout = (function () {
         if (!res.ok) {
           if (res.status === 401) { showSessionTimeoutModal(); return false; }
           errorEl.textContent = data.error || "Couldn't add that asset.";
+          if (data.code === 'verification_mismatch') {
+            errorEl.textContent += ' Scan the tool’s barcode to try again.';
+          }
           errorEl.classList.remove('hidden');
           if (data.code === 'already_in_cart') flashCartItem(clientId, data.item_id);
           return false;
@@ -3021,6 +3055,7 @@ window.Checkout = (function () {
 
       fieldOf(clientId, 'step-cart').classList.add('hidden');
       fieldOf(clientId, 'complete-btn').classList.add('hidden');
+      fieldOf(clientId, 'cart-count').classList.add('hidden');
       fieldOf(clientId, 'minimize-btn').classList.add('hidden');
       fieldOf(clientId, 'step-member').classList.remove('hidden');
 

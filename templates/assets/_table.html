@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% from "_icons.html" import icon_edit, icon_trash, icon_restore %}
 
 {% set can_bulk_act = (not show_archived and g.staff.role in ["admin", "in_charge"]) or (show_archived and g.staff.role == "admin") %}
@@ -255,6 +256,7 @@
     <tr role="row">
       <td role="cell" colspan="8" class="text-center py-10 text-base-content/50">
         {% if show_archived %}No archived assets found.{% else %}No assets found.{% endif %}
+        <div>{{ empty_reset() }}</div>
       </td>
     </tr>
     {% endfor %}

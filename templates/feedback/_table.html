@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 <div class="space-y-2" data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
   {% for r in reports %}
   <div class="border border-base-300 rounded-xl p-4">
@@ -59,8 +60,9 @@
     </div>
   </div>
   {% else %}
-  <div class="flex items-center justify-center text-sm text-base-content/50 py-16">
+  <div class="flex flex-col items-center justify-center text-sm text-base-content/50 py-16">
     {% if status == 'open' %}No open feedback - all caught up.{% else %}No feedback matches these filters.{% endif %}
+    {{ empty_reset() }}
   </div>
   {% endfor %}
 </div>

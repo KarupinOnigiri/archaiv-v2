@@ -15,8 +15,8 @@
     </button>
 
     <h3 class="font-bold text-lg mb-1 pr-8">New Checkout</h3>
-    <p data-role="step-hint" class="text-sm text-base-content/60 mb-1">
-      {% if resume_session %}Resuming this checkout - scan more tools or complete it.{% else %}Scan or enter the member's barcode to start.{% endif %}
+    <p data-role="step-hint" class="text-sm text-base-content/70 mb-3" aria-live="polite">
+      {% if resume_session %}Scan more tools or review the items below.{% else %}Start with the member’s barcode.{% endif %}
     </p>
     <p data-role="group-tally" class="text-xs text-success font-medium mb-3 hidden"></p>
 
@@ -28,7 +28,7 @@
            don't visually jump when startSession() swaps step-member for
            step-cart. -->
       <div class="flex items-center justify-between mb-2">
-        <label for="checkout-member-barcode-{{ client_id }}" class="text-sm text-base-content/60">Member barcode</label>
+        <label for="checkout-member-barcode-{{ client_id }}" class="text-sm font-semibold">Scan member</label>
       </div>
       <div class="join w-full mb-1">
         <input type="text" id="checkout-member-barcode-{{ client_id }}" data-role="member-barcode-input" autofocus
@@ -47,8 +47,8 @@
     <!-- Step 2: cart -->
     <div data-role="step-cart" class="{% if not resume_session %}hidden{% endif %}">
       <div class="flex items-center justify-between mb-2">
-        <span class="text-sm text-base-content/60">Member: <span data-role="member-barcode-label" class="font-medium text-base-content">{{ (resume_session.member_first_name ~ ' \u00b7 ' ~ resume_session.member_barcode) if resume_session else '' }}</span></span>
-        <span data-role="cart-count" class="text-xs text-base-content/50">{{ resume_session.cart_items|length if resume_session else 0 }} item{{ '' if resume_session and resume_session.cart_items|length == 1 else 's' }}</span>
+        <label for="checkout-asset-code-{{ client_id }}" class="text-sm font-semibold">Scan tool</label>
+        <span data-role="member-barcode-label" class="text-xs text-base-content/70 truncate ml-2">{{ (resume_session.member_first_name ~ ' \u00b7 ' ~ resume_session.member_barcode) if resume_session else '' }}</span>
       </div>
 
       <!-- A barcode previews the match before the optional RFID check. A matching
@@ -61,6 +61,7 @@
         <button type="button" class="btn btn-outline btn-sm join-item" onclick="Checkout.addItem(this)">Add</button>
       </div>
       {% include "transactions/_scan_match.html" %}
+      <div data-role="item-error" class="text-error text-sm mt-1 mb-2 hidden" role="alert"></div>
       <p data-role="pending-verify-hint" class="text-xs text-info mb-2 hidden">
         Tap the tool's RFID tag to verify the match, or
         <button type="button" class="link link-hover font-medium" onclick="Checkout.skipRfidVerify(this)">add without verifying</button>.
@@ -69,9 +70,8 @@
         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         Show available assets
       </button>
-      <div data-role="item-error" class="text-error text-sm mb-2 hidden"></div>
-
-      <ul data-role="cart-list" class="space-y-1 max-h-48 overflow-y-auto mb-3">
+      <h4 id="checkout-review-{{ client_id }}" class="text-sm font-semibold mt-1 mb-2">Review items</h4>
+      <ul data-role="cart-list" aria-labelledby="checkout-review-{{ client_id }}" class="space-y-1 max-h-48 overflow-y-auto mb-3 empty:hidden">
         {% if resume_session %}
         {% for item in resume_session.cart_items %}
         <li class="flex {% if item.reservation_notice %}flex-col gap-1{% else %}items-center justify-between gap-2{% endif %} px-3 py-1.5 rounded-lg bg-base-200 text-sm" data-item-id="{{ item.id }}">
@@ -99,7 +99,7 @@
 
       <div class="form-control">
         <label class="label py-1" for="checkout-due-date-{{ client_id }}">
-          <span class="label-text text-sm">Due date (optional - defaults to 2 days)</span>
+          <span class="label-text text-sm">Due date (optional)</span>
         </label>
         <input type="datetime-local" id="checkout-due-date-{{ client_id }}" data-role="due-date-input" class="input input-bordered input-sm w-full">
       </div>
@@ -114,6 +114,8 @@
     </div>
 
     <div data-role="main-actions" class="modal-action">
+      <span data-role="cart-count" class="mr-auto self-center text-sm font-medium text-base-content/70 {% if not resume_session %}hidden{% endif %}"
+            role="status">{{ resume_session.cart_items|length if resume_session else 0 }} item{{ '' if resume_session and resume_session.cart_items|length == 1 else 's' }}</span>
       <button type="button" data-role="cancel-btn" class="btn btn-sm" onclick="Checkout.requestClose(this)">Cancel</button>
       <button type="button" data-role="complete-btn" class="btn btn-primary btn-sm {% if not resume_session %}hidden{% endif %}" onclick="Checkout.complete(this)">Complete Checkout</button>
     </div>

@@ -1,3 +1,4 @@
+{% from "_table_feedback.html" import empty_reset %}
 {% set can_cancel_any = staff.role in ["admin", "in_charge"] %}
 
 <table class="table table-sm w-full" data-total-count="{{ total_count }}" data-limit="{{ limit }}" data-offset="{{ offset }}">
@@ -49,7 +50,9 @@
     </tr>
     {% else %}
     <tr>
-      <td colspan="6" class="py-8 text-center text-sm text-base-content/50">No reservations found.</td>
+      <td colspan="6" class="py-8 text-center text-sm text-base-content/50">No reservations found.
+        <div>{{ empty_reset() }}</div>
+      </td>
     </tr>
     {% endfor %}
   </tbody>

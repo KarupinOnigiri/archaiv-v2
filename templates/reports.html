@@ -49,7 +49,9 @@
   <!-- Every widget this role could see lives in the DOM unconditionally --
        /api/v1/stats/layout decides what's shown/ordered (applyReportLayout below),
        keeping role visibility in one place instead of duplicated Jinja checks. -->
-  <div id="reports-widgets" class="grid grid-cols-1 xl:grid-cols-2 gap-4">
+  <div id="reports-widgets" class="grid grid-cols-1 xl:grid-cols-2 gap-4"
+       data-chart-script="{{ asset_url('js/chart.min.js') }}"
+       data-pdf-script="{{ asset_url('js/jspdf.umd.min.js') }}">
 
     <!-- Summary KPIs -->
     <div class="report-widget xl:col-span-2" data-widget-id="summary">
@@ -439,13 +441,6 @@
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
 </dialog>
 
-<!-- Vendored locally (static/js/chart.min.js, static/js/jspdf.umd.min.js),
-     same as htmx.min.js - not loaded from a CDN, so this works the same
-     whether or not this deployment has internet access. Only pulled in on
-     this page, since it's the only one that uses either. -->
-<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
-<script src="{{ url_for('static', filename='js/jspdf.umd.min.js') }}"></script>
-
 <script>
 function escapeHtml(str) {
   const div = document.createElement('div');
@@ -491,13 +486,36 @@ function themeColor(varName) {
 
 var REPORT_CHARTS = {}; // elId -> Chart instance, so a refetch can destroy-and-recreate instead of leaking canvases
 var REPORT_LAST_ROWS = {}; // elId -> last-rendered rows, reused by the PDF export builder below
+var REPORT_CHART_OPTIONS = {};
+var REPORT_SCRIPT_LOADS = new Map();
+
+function loadReportScript(url) {
+  if (!REPORT_SCRIPT_LOADS.has(url)) {
+    const loads = REPORT_SCRIPT_LOADS;
+    const pending = new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.onload = resolve;
+      script.onerror = () => {
+        script.remove();
+        loads.delete(url);
+        reject(new Error('Report script failed to load'));
+      };
+      document.head.append(script);
+    });
+    loads.set(url, pending);
+  }
+  return REPORT_SCRIPT_LOADS.get(url);
+}
 
 // Real bar chart (Chart.js) for the three pure "ranking" reports - one metric,
 // ranked, nothing else per row. Other reports stay tables since multi-column data
 // doesn't compress into a chart cleanly. Gradient fill + rounded corners are cosmetic only.
-function renderBarChart(elId, rows, { label, value, sublabel, valueSuffix = '', colorVar, onClick = null }) {
+function renderBarChart(elId, rows, options) {
+  const { label, value, sublabel, valueSuffix = '', colorVar, onClick = null } = options;
   const el = document.getElementById(elId);
   REPORT_LAST_ROWS[elId] = rows;
+  REPORT_CHART_OPTIONS[elId] = options;
   if (REPORT_CHARTS[elId]) {
     REPORT_CHARTS[elId].destroy();
     delete REPORT_CHARTS[elId];
@@ -537,7 +555,7 @@ function renderBarChart(elId, rows, { label, value, sublabel, valueSuffix = '', 
       indexAxis: 'y',
       responsive: true,
       maintainAspectRatio: false,
-      animation: { duration: 400, easing: 'easeOutQuart' },
+      animation: false,
       onClick: typeof onClick === 'function' ? function (evt, elements) {
         if (!elements.length) return;
         onClick(rows[elements[0].index]);
@@ -580,12 +598,12 @@ function renderBarChart(elId, rows, { label, value, sublabel, valueSuffix = '', 
 
 // Re-renders charts on screen when the theme toggles - Chart.js reads colors
 // once at creation time, so they'd otherwise stay frozen at the old theme.
-new MutationObserver(function () {
-  if (Object.keys(REPORT_CHARTS).length === 0) return;
-  fetchMostBorrowedAssets();
-  fetchMostBorrowedCategories();
-  fetchTopBorrowers();
-}).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+var REPORT_THEME_OBSERVER = new MutationObserver(function () {
+  for (const id of Object.keys(REPORT_CHARTS)) {
+    renderBarChart(id, REPORT_LAST_ROWS[id], REPORT_CHART_OPTIONS[id]);
+  }
+});
+REPORT_THEME_OBSERVER.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
 function renderTable(elId, rows, columns, { onClick = null } = {}) {
   const el = document.getElementById(elId);
@@ -624,23 +642,30 @@ function reportsDateParams() {
   return params;
 }
 
-async function fetchReport(elId, url, params, render) {
+async function fetchReport(elId, url, params, signal, render, chart = false) {
   const el = document.getElementById(elId);
+  REPORT_CHARTS[elId]?.destroy();
+  delete REPORT_CHARTS[elId];
   el.innerHTML = REPORT_LOADING_STATE;
   try {
-    const res = await fetch(url + '?' + params.toString());
+    const res = await fetch(url + '?' + params.toString(), { signal });
     if (res.status === 401) {
       showSessionTimeoutModal();
-      return;
+      return false;
     }
+    if (!res.ok) throw new Error('Report request failed');
     const data = await res.json();
-    if (!res.ok) {
-      el.innerHTML = REPORT_ERROR_STATE;
-      return;
+    const results = data.results || [];
+    if (!el.isConnected || signal.aborted) return false;
+    if (chart && results.length && !window.Chart) {
+      await loadReportScript(document.getElementById('reports-widgets').dataset.chartScript);
     }
-    render(data.results || []);
+    if (!el.isConnected || signal.aborted) return false;
+    render(results);
+    return true;
   } catch (err) {
-    el.innerHTML = REPORT_ERROR_STATE;
+    if (el.isConnected && !signal.aborted) el.innerHTML = REPORT_ERROR_STATE;
+    return false;
   }
 }
 
@@ -658,14 +683,12 @@ function setReportGroupBy(report, groupBy) {
   assetBtn.classList.toggle('btn-outline', groupBy !== 'asset');
   categoryBtn.classList.toggle('btn-primary', groupBy === 'category');
   categoryBtn.classList.toggle('btn-outline', groupBy !== 'category');
-  if (report === 'loan-duration') fetchLoanDuration();
-  if (report === 'condition-changes') fetchConditionChanges();
+  loadReportWidget(report === 'loan-duration' ? 'avg_loan_duration' : 'condition_changes');
 }
 
-function fetchMostBorrowedAssets() {
-  if (isWidgetHiddenForRole('most_borrowed_assets')) return;
+function fetchMostBorrowedAssets(signal) {
   const params = reportsDateParams();
-  fetchReport('report-most-borrowed-assets', '/api/v1/stats/assets/most-borrowed', params, function (rows) {
+  return fetchReport('report-most-borrowed-assets', '/api/v1/stats/assets/most-borrowed', params, signal, function (rows) {
     renderBarChart('report-most-borrowed-assets', rows, {
       label: (r) => r.name,
       sublabel: (r) => `${r.category || 'Uncategorized'} · ${r.barcode_id}`,
@@ -674,26 +697,24 @@ function fetchMostBorrowedAssets() {
       colorVar: '--color-primary',
       onClick: (r) => openAssetDetails(r.id),
     });
-  });
+  }, true);
 }
 
-function fetchMostBorrowedCategories() {
-  if (isWidgetHiddenForRole('most_borrowed_categories')) return;
+function fetchMostBorrowedCategories(signal) {
   const params = reportsDateParams();
-  fetchReport('report-most-borrowed-categories', '/api/v1/stats/categories/most-borrowed', params, function (rows) {
+  return fetchReport('report-most-borrowed-categories', '/api/v1/stats/categories/most-borrowed', params, signal, function (rows) {
     renderBarChart('report-most-borrowed-categories', rows, {
       label: (r) => r.category,
       value: (r) => r.borrow_count,
       valueSuffix: ' borrows',
       colorVar: '--color-info',
     });
-  });
+  }, true);
 }
 
-function fetchLeastBorrowedAssets() {
-  if (isWidgetHiddenForRole('least_borrowed_assets')) return;
+function fetchLeastBorrowedAssets(signal) {
   const params = reportsDateParams();
-  fetchReport('report-least-borrowed-assets', '/api/v1/stats/assets/least-borrowed', params, function (rows) {
+  return fetchReport('report-least-borrowed-assets', '/api/v1/stats/assets/least-borrowed', params, signal, function (rows) {
     renderTable('report-least-borrowed-assets', rows, [
       { header: 'ASSET', render: (r) => `<div class="font-medium">${escapeHtml(r.name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.category || 'Uncategorized')} &middot; ${escapeHtml(r.barcode_id)}</div>` },
       { header: 'BORROWS', headCls: 'text-right', cls: 'text-right', render: (r) => r.borrow_count === 0 ? '<span class="text-warning font-medium">0</span>' : r.borrow_count },
@@ -701,10 +722,9 @@ function fetchLeastBorrowedAssets() {
   });
 }
 
-function fetchMaintenanceSchedule() {
-  if (isWidgetHiddenForRole('maintenance_schedule')) return;
+function fetchMaintenanceSchedule(signal) {
   // Not date-ranged - a current schedule snapshot, not a historical range.
-  fetchReport('report-maintenance-schedule', '/api/v1/stats/assets/maintenance-schedule', new URLSearchParams({ limit: 10, offset: 0 }), function (rows) {
+  return fetchReport('report-maintenance-schedule', '/api/v1/stats/assets/maintenance-schedule', new URLSearchParams({ limit: 10, offset: 0 }), signal, function (rows) {
     renderTable('report-maintenance-schedule', rows, [
       { header: 'ASSET', render: (r) => `<div class="font-medium">${escapeHtml(r.name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.category || 'Uncategorized')} &middot; ${escapeHtml(r.barcode_id)}</div>` },
       { header: 'DUE', render: (r) => r.next_maintenance_due
@@ -714,12 +734,11 @@ function fetchMaintenanceSchedule() {
   });
 }
 
-function fetchLoanDuration() {
-  if (isWidgetHiddenForRole('avg_loan_duration')) return;
+function fetchLoanDuration(signal) {
   const params = reportsDateParams();
   const groupBy = REPORT_GROUP_BY['loan-duration'];
   params.set('group_by', groupBy);
-  fetchReport('report-loan-duration', '/api/v1/stats/loan-duration', params, function (rows) {
+  return fetchReport('report-loan-duration', '/api/v1/stats/loan-duration', params, signal, function (rows) {
     renderTable('report-loan-duration', rows, [
       { header: groupBy === 'asset' ? 'ASSET' : 'CATEGORY', render: (r) => groupBy === 'asset'
           ? `<div class="font-medium">${escapeHtml(r.name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.barcode_id)}</div>`
@@ -729,10 +748,9 @@ function fetchLoanDuration() {
   });
 }
 
-function fetchTopBorrowers() {
-  if (isWidgetHiddenForRole('top_borrowers')) return;
+function fetchTopBorrowers(signal) {
   const params = reportsDateParams();
-  fetchReport('report-top-borrowers', '/api/v1/stats/members/top-borrowers', params, function (rows) {
+  return fetchReport('report-top-borrowers', '/api/v1/stats/members/top-borrowers', params, signal, function (rows) {
     renderBarChart('report-top-borrowers', rows, {
       label: (r) => memberName(r),
       sublabel: (r) => `${r.department} · ${r.member_code}`,
@@ -741,13 +759,12 @@ function fetchTopBorrowers() {
       colorVar: '--color-success',
       onClick: (r) => openMemberProfile(r.id),
     });
-  });
+  }, true);
 }
 
-function fetchOverdueFrequency() {
-  if (isWidgetHiddenForRole('overdue_frequency')) return;
+function fetchOverdueFrequency(signal) {
   const params = reportsDateParams();
-  fetchReport('report-overdue-frequency', '/api/v1/stats/members/overdue-frequency', params, function (rows) {
+  return fetchReport('report-overdue-frequency', '/api/v1/stats/members/overdue-frequency', params, signal, function (rows) {
     renderTable('report-overdue-frequency', rows, [
       { header: 'MEMBER', render: (r) => `<div class="font-medium">${escapeHtml(memberName(r))}</div><div class="text-xs text-base-content/40">${escapeHtml(r.department)} · ${escapeHtml(r.member_code)}</div>` },
       { header: 'OVERDUE', headCls: 'text-right', cls: 'text-right text-warning font-medium', render: (r) => r.overdue_count },
@@ -756,12 +773,11 @@ function fetchOverdueFrequency() {
   });
 }
 
-function fetchConditionChanges() {
-  if (isWidgetHiddenForRole('condition_changes')) return;
+function fetchConditionChanges(signal) {
   const params = reportsDateParams();
   const groupBy = REPORT_GROUP_BY['condition-changes'];
   params.set('group_by', groupBy);
-  fetchReport('report-condition-changes', '/api/v1/stats/assets/condition-changes', params, function (rows) {
+  return fetchReport('report-condition-changes', '/api/v1/stats/assets/condition-changes', params, signal, function (rows) {
     renderTable('report-condition-changes', rows, [
       { header: groupBy === 'asset' ? 'ASSET' : 'CATEGORY', render: (r) => groupBy === 'asset'
           ? `<div class="font-medium">${escapeHtml(r.name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.barcode_id)}</div>`
@@ -772,33 +788,31 @@ function fetchConditionChanges() {
   });
 }
 
-function fetchSummary() {
-  if (isWidgetHiddenForRole('summary')) return;
-  const params = reportsDateParams();
-  fetch('/api/v1/stats/summary?' + params.toString())
-    .then(function (res) {
-      if (res.status === 401) { showSessionTimeoutModal(); return null; }
-      return res.json();
-    })
-    .then(function (data) {
-      if (!data) return;
-      document.getElementById('kpi-total-checkouts').textContent = data.total_checkouts;
-      document.getElementById('kpi-unique-assets').textContent = data.unique_assets;
-      document.getElementById('kpi-unique-borrowers').textContent = data.unique_borrowers;
-      document.getElementById('kpi-overdue-rate').textContent = data.overdue_rate + '%';
-      document.getElementById('kpi-damage-rate').textContent = data.damage_rate + '%';
-    })
-    .catch(function () {
-      ['kpi-total-checkouts', 'kpi-unique-assets', 'kpi-unique-borrowers', 'kpi-overdue-rate', 'kpi-damage-rate'].forEach(function (id) {
-        document.getElementById(id).textContent = '-';
-      });
-    });
+async function fetchSummary(signal) {
+  const widget = document.querySelector('[data-widget-id="summary"]');
+  try {
+    const res = await fetch('/api/v1/stats/summary?' + reportsDateParams(), { signal });
+    if (res.status === 401) {
+      showSessionTimeoutModal();
+      return false;
+    }
+    if (!res.ok) throw new Error('Could not load summary');
+    const data = await res.json();
+    if (!widget.isConnected || signal.aborted) return false;
+    widget.querySelector('#kpi-total-checkouts').textContent = data.total_checkouts;
+    widget.querySelector('#kpi-unique-assets').textContent = data.unique_assets;
+    widget.querySelector('#kpi-unique-borrowers').textContent = data.unique_borrowers;
+    widget.querySelector('#kpi-overdue-rate').textContent = data.overdue_rate + '%';
+    widget.querySelector('#kpi-damage-rate').textContent = data.damage_rate + '%';
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-function fetchMonitoringActivity() {
-  if (isWidgetHiddenForRole('monitoring_activity')) return;
+function fetchMonitoringActivity(signal) {
   const params = reportsDateParams();
-  fetchReport('report-monitoring-activity', '/api/v1/stats/monitoring-summary', params, function (rows) {
+  return fetchReport('report-monitoring-activity', '/api/v1/stats/monitoring-summary', params, signal, function (rows) {
     renderTable('report-monitoring-activity', rows, [
       { header: 'METRIC', render: (r) => escapeHtml(r.label) },
       { header: 'VALUE', headCls: 'text-right', cls: 'text-right font-medium', render: (r) => escapeHtml(String(r.value)) },
@@ -806,14 +820,9 @@ function fetchMonitoringActivity() {
   });
 }
 
-function fetchStaffActivity() {
-  // No-op (rather than erroring) for anyone without this widget in their
-  // layout - see applyReportLayout(), which hides the whole card, but
-  // this can still be called by fetchAllReports() unconditionally.
-  const el = document.getElementById('report-staff-activity');
-  if (!el || isWidgetHiddenForRole('staff_activity')) return;
+function fetchStaffActivity(signal) {
   const params = reportsDateParams();
-  fetchReport('report-staff-activity', '/api/v1/stats/staff/activity', params, function (rows) {
+  return fetchReport('report-staff-activity', '/api/v1/stats/staff/activity', params, signal, function (rows) {
     renderTable('report-staff-activity', rows, [
       { header: 'STAFF', render: (r) => `<div class="font-medium">${escapeHtml(r.name)}</div><div class="text-xs text-base-content/40">@${escapeHtml(r.username)} &middot; ${escapeHtml(r.role.replace('_', ' '))}</div>` },
       { header: 'CHECKOUTS', headCls: 'text-right', cls: 'text-right', render: (r) => r.checkouts_processed },
@@ -826,10 +835,9 @@ function fetchStaffActivity() {
 
 // --- Tool Keeper "my activity" widgets -----------------------------------
 
-function fetchMyCheckouts() {
-  if (isWidgetHiddenForRole('my_checkouts')) return;
+function fetchMyCheckouts(signal) {
   const params = reportsDateParams();
-  fetchReport('report-my-checkouts', '/api/v1/stats/my/checkouts', params, function (rows) {
+  return fetchReport('report-my-checkouts', '/api/v1/stats/my/checkouts', params, signal, function (rows) {
     renderTable('report-my-checkouts', rows, [
       { header: 'ASSET', render: (r) => `<div class="font-medium">${escapeHtml(r.asset_name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.asset_id)}&nbsp;&middot;&nbsp;${escapeHtml(r.barcode_id)}</div>` },
       { header: 'MEMBER', render: (r) => escapeHtml(r.member_name) },
@@ -838,10 +846,9 @@ function fetchMyCheckouts() {
   });
 }
 
-function fetchMyReturns() {
-  if (isWidgetHiddenForRole('my_returns')) return;
+function fetchMyReturns(signal) {
   const params = reportsDateParams();
-  fetchReport('report-my-returns', '/api/v1/stats/my/returns', params, function (rows) {
+  return fetchReport('report-my-returns', '/api/v1/stats/my/returns', params, signal, function (rows) {
     renderTable('report-my-returns', rows, [
       { header: 'ASSET', render: (r) => `<div class="font-medium">${escapeHtml(r.asset_name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.asset_id)}&nbsp;&middot;&nbsp;${escapeHtml(r.barcode_id)}</div>` },
       { header: 'MEMBER', render: (r) => escapeHtml(r.member_name) },
@@ -850,10 +857,9 @@ function fetchMyReturns() {
   });
 }
 
-function fetchMyOverdueHandled() {
-  if (isWidgetHiddenForRole('my_overdue_handled')) return;
+function fetchMyOverdueHandled(signal) {
   const params = reportsDateParams();
-  fetchReport('report-my-overdue-handled', '/api/v1/stats/my/overdue-handled', params, function (rows) {
+  return fetchReport('report-my-overdue-handled', '/api/v1/stats/my/overdue-handled', params, signal, function (rows) {
     renderTable('report-my-overdue-handled', rows, [
       { header: 'ASSET', render: (r) => `<div class="font-medium">${escapeHtml(r.asset_name)}</div><div class="text-xs text-base-content/40">${escapeHtml(r.asset_id)}&nbsp;&middot;&nbsp;${escapeHtml(r.barcode_id)}</div>` },
       { header: 'MEMBER', render: (r) => escapeHtml(r.member_name) },
@@ -878,23 +884,88 @@ function syncReportsDateUrl() {
   }
 }
 
+var REPORT_LOADERS = {
+  summary: fetchSummary,
+  most_borrowed_assets: fetchMostBorrowedAssets,
+  most_borrowed_categories: fetchMostBorrowedCategories,
+  least_borrowed_assets: fetchLeastBorrowedAssets,
+  maintenance_schedule: fetchMaintenanceSchedule,
+  monitoring_activity: fetchMonitoringActivity,
+  avg_loan_duration: fetchLoanDuration,
+  top_borrowers: fetchTopBorrowers,
+  overdue_frequency: fetchOverdueFrequency,
+  condition_changes: fetchConditionChanges,
+  staff_activity: fetchStaffActivity,
+  my_checkouts: fetchMyCheckouts,
+  my_returns: fetchMyReturns,
+  my_overdue_handled: fetchMyOverdueHandled,
+};
+var REPORT_LOADS = new Map();
+var REPORT_WIDGET_OBSERVER;
+
+function reportQueryKey(id) {
+  if (id === 'maintenance_schedule') return 'current';
+  const params = reportsDateParams();
+  if (id === 'avg_loan_duration') params.set('group_by', REPORT_GROUP_BY['loan-duration']);
+  if (id === 'condition_changes') params.set('group_by', REPORT_GROUP_BY['condition-changes']);
+  return params.toString();
+}
+
+function loadReportWidget(id) {
+  if (!REPORTS_ROLE_WIDGETS.some((widget) => widget.id === id) || !REPORT_LOADERS[id]) {
+    return Promise.resolve(false);
+  }
+  const key = reportQueryKey(id);
+  const previous = REPORT_LOADS.get(id);
+  if (previous?.key === key) return previous.promise;
+  previous?.controller.abort();
+  const controller = new AbortController();
+  const loads = REPORT_LOADS;
+  const promise = REPORT_LOADERS[id](controller.signal);
+  loads.set(id, { key, controller, promise });
+  promise.then((loaded) => {
+    if (!loaded && loads.get(id)?.promise === promise) loads.delete(id);
+  });
+  return promise;
+}
+
 function fetchAllReports() {
   updateReportsDateFilterUI();
   syncReportsDateUrl();
-  fetchSummary();
-  fetchMostBorrowedAssets();
-  fetchMostBorrowedCategories();
-  fetchLeastBorrowedAssets();
-  fetchMaintenanceSchedule();
-  fetchMonitoringActivity();
-  fetchLoanDuration();
-  fetchTopBorrowers();
-  fetchOverdueFrequency();
-  fetchConditionChanges();
-  fetchStaffActivity();
-  fetchMyCheckouts();
-  fetchMyReturns();
-  fetchMyOverdueHandled();
+  for (const [id, load] of REPORT_LOADS) {
+    if (load.key === reportQueryKey(id)) continue;
+    load.controller.abort();
+    REPORT_LOADS.delete(id);
+    const elId = EXPORT_WIDGET_MAP[id]?.el;
+    if (elId) {
+      REPORT_CHARTS[elId]?.destroy();
+      delete REPORT_CHARTS[elId];
+      delete REPORT_LAST_ROWS[elId];
+      document.getElementById(elId).replaceChildren();
+    } else if (id === 'summary') {
+      document.querySelectorAll('[data-widget-id="summary"] [id^="kpi-"]').forEach((el) => {
+        el.textContent = '-';
+      });
+    }
+  }
+
+  const grid = document.getElementById('reports-widgets');
+  const widgets = [...grid.querySelectorAll('.report-widget:not(.hidden)')];
+  REPORT_WIDGET_OBSERVER?.disconnect();
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting || !grid.isConnected || observer !== REPORT_WIDGET_OBSERVER) continue;
+      observer.unobserve(entry.target);
+      loadReportWidget(entry.target.dataset.widgetId);
+    }
+  });
+  REPORT_WIDGET_OBSERVER = observer;
+  const summary = widgets.find((widget) => widget.dataset.widgetId === 'summary');
+  const ready = summary ? loadReportWidget('summary') : Promise.resolve();
+  ready.then(() => {
+    if (!grid.isConnected || observer !== REPORT_WIDGET_OBSERVER) return;
+    widgets.filter((widget) => widget !== summary).forEach((widget) => observer.observe(widget));
+  });
 }
 
 function clearReportsDateFilter() {
@@ -983,19 +1054,12 @@ function updateReportsDateFilterUI() {
 var REPORTS_LAYOUT = []; // [{widget_id, visible, position}], role-scoped order from the server
 var REPORTS_ROLE_WIDGETS = []; // [{id, title, type}], role-scoped catalog from the server
 
-function isWidgetHiddenForRole(widgetId) {
-  const entry = REPORTS_LAYOUT.find((w) => w.widget_id === widgetId);
-  // Not in the layout at all (role doesn't get this widget) counts as
-  // hidden too - fetch* functions use this to skip a request their role
-  // isn't allowed to make in the first place.
-  return !entry;
-}
-
-async function loadReportLayout() {
+async function loadReportLayout(grid) {
   try {
     const res = await fetch('/api/v1/stats/layout');
     if (!res.ok) return;
     const data = await res.json();
+    if (!grid.isConnected) return;
     REPORTS_LAYOUT = data.layout || [];
     REPORTS_ROLE_WIDGETS = data.widgets || [];
     applyReportLayout();
@@ -1202,9 +1266,21 @@ async function runExport() {
 // widgets whose REPORT_LAST_ROWS shape isn't self-describing.
 var EXPORT_WIDGET_MAP = {
   summary: { kind: 'summary' },
-  most_borrowed_assets: { kind: 'chart', el: 'report-most-borrowed-assets', title: 'Most Borrowed Assets' },
-  most_borrowed_categories: { kind: 'chart', el: 'report-most-borrowed-categories', title: 'Most Borrowed Categories' },
-  top_borrowers: { kind: 'chart', el: 'report-top-borrowers', title: 'Top Borrowers' },
+  most_borrowed_assets: {
+    kind: 'chart', el: 'report-most-borrowed-assets', title: 'Most Borrowed Assets',
+    columns: ['Asset', 'Barcode', 'Borrows'],
+    row: (r) => [r.name, r.barcode_id, r.borrow_count],
+  },
+  most_borrowed_categories: {
+    kind: 'chart', el: 'report-most-borrowed-categories', title: 'Most Borrowed Categories',
+    columns: ['Category', 'Borrows'],
+    row: (r) => [r.category, r.borrow_count],
+  },
+  top_borrowers: {
+    kind: 'chart', el: 'report-top-borrowers', title: 'Top Borrowers',
+    columns: ['Member', 'Department', 'Borrows'],
+    row: (r) => [memberName(r), r.department, r.borrow_count],
+  },
   least_borrowed_assets: {
     kind: 'table', el: 'report-least-borrowed-assets', title: 'Least Borrowed Assets',
     columns: ['Asset', 'Barcode', 'Category', 'Borrows'],
@@ -1258,6 +1334,12 @@ var EXPORT_WIDGET_MAP = {
 };
 
 async function exportSectionsAsPdf(sectionIds) {
+  for (const id of sectionIds) {
+    if (!await loadReportWidget(id)) throw new Error('Report section failed to load');
+  }
+  if (!window.jspdf?.jsPDF) {
+    await loadReportScript(document.getElementById('reports-widgets').dataset.pdfScript);
+  }
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -1335,11 +1417,11 @@ async function exportSectionsAsPdf(sectionIds) {
 
     drawSectionTitle(spec.title);
 
-    if (spec.kind === 'chart' && REPORT_CHARTS[spec.el]) {
-      const img = REPORT_CHARTS[spec.el].toBase64Image();
+    const chart = REPORT_CHARTS[spec.el];
+    if (spec.kind === 'chart' && chart?.canvas.width && chart.canvas.height) {
+      const img = chart.toBase64Image();
       const imgWidth = pageWidth - margin * 2;
-      const canvas = document.getElementById(`${spec.el}-canvas`);
-      const imgHeight = canvas ? (canvas.height / canvas.width) * imgWidth : 60;
+      const imgHeight = (chart.canvas.height / chart.canvas.width) * imgWidth;
       ensureSpace(imgHeight + 4);
       doc.addImage(img, 'PNG', margin, y, imgWidth, imgHeight);
       y += imgHeight + 6;
@@ -1367,7 +1449,20 @@ async function exportSectionsAsPdf(sectionIds) {
   doc.save(`${basename}.pdf`);
 }
 
-setTimeout(function () { loadReportLayout().then(fetchAllReports); }, 0);
+(function initReports() {
+  const grid = document.getElementById('reports-widgets');
+  document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
+    if (!e.detail.elt.contains(grid)) return;
+    REPORT_WIDGET_OBSERVER?.disconnect();
+    REPORT_THEME_OBSERVER.disconnect();
+    REPORT_LOADS.forEach((load) => load.controller.abort());
+    Object.values(REPORT_CHARTS).forEach((chart) => chart.destroy());
+    document.removeEventListener('htmx:beforeCleanupElement', cleanup);
+  });
+  loadReportLayout(grid).then(() => {
+    if (grid.isConnected) fetchAllReports();
+  });
+})();
 
 // --- Keyboard shortcuts (Reports page) ---
 // Escape clears the date range (as before). Alt+C/Alt+E open Customize/
