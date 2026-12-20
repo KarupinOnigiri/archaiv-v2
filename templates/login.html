@@ -795,12 +795,16 @@ function dismissLoginAlarmModal() {
   document.getElementById('login-alarm-modal')?.classList.remove('modal-open');
 }
 
+let loginAlarmPending = false;
 async function pollLoginAlarm() {
   const modal = document.getElementById('login-alarm-modal');
-  if (!modal) return;
+  if (!modal || loginAlarmPending) return;
+  loginAlarmPending = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
 
   try {
-    const res = await fetch('/api/v1/monitoring/alarm-status');
+    const res = await fetch('/api/v1/monitoring/alarm-status', { signal: controller.signal });
     if (!res.ok) return;
     const data = await res.json();
 
@@ -825,6 +829,9 @@ async function pollLoginAlarm() {
     }
   } catch (err) {
     // Network hiccup - next poll tries again.
+  } finally {
+    clearTimeout(timeout);
+    loginAlarmPending = false;
   }
 }
 

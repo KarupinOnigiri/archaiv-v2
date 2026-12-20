@@ -469,8 +469,11 @@ def get_monitoring_table_context(conn, args, limit, offset):
         LEFT JOIN staff ON staff.id = rfid_events.deactivated_by
     """
 
+    # Only free text refers to joined columns. Date-only polls can count
+    # directly in the existing detected_at index without four row lookups.
+    count_from = from_sql if args.get("q") else "FROM rfid_events"
     total_count = conn.execute(
-        f"SELECT COUNT(*) AS cnt {from_sql} {where_sql}", params
+        f"SELECT COUNT(*) AS cnt {count_from} {where_sql}", params
     ).fetchone()["cnt"]
 
     events = conn.execute(

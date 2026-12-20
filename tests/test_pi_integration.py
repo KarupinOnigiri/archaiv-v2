@@ -130,3 +130,18 @@ def test_queued_detection_preserves_first_read_and_peak(monkeypatch):
     monkeypatch.setattr(api_client, "report_rssi_peak", report)
     function(*args)
     report.assert_called_once_with(18, -41)
+
+
+def test_monitoring_partial_skips_shell_queries(as_admin, conn, monkeypatch):
+    enable_monitoring(conn)
+    client, *_ = as_admin
+
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Page-only query ran during a log refresh")
+
+    for name in ("get_notification_bell_context", "get_pending_approvals_count",
+                 "get_open_feedback_count", "get_alarm_status", "get_maintenance_badge_counts"):
+        monkeypatch.setattr("app." + name, unexpected)
+    response = client.get("/api/v1/monitoring/table", headers={"X-Monitoring-Poll": "1"})
+    assert response.status_code == 200
+    assert "monitoringCounts" in response.headers["HX-Trigger"]

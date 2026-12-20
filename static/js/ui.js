@@ -1758,12 +1758,16 @@ function setReaderFreshness(milliseconds) {
   return live;
 }
 
+let globalAlarmPending = false;
 async function pollGlobalAlarm() {
   const modal = document.getElementById('global-alarm-modal');
-  if (!modal) return;
+  if (!modal || globalAlarmPending) return;
+  globalAlarmPending = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 8000);
 
   try {
-    const res = await fetch('/api/v1/monitoring/alarm-status');
+    const res = await fetch('/api/v1/monitoring/alarm-status', { signal: controller.signal });
     if (!res.ok) return setReaderFreshness(0);
     const data = await res.json();
     if (typeof data.active !== 'boolean') return setReaderFreshness(0);
@@ -1798,6 +1802,9 @@ async function pollGlobalAlarm() {
     }
   } catch (err) {
     setReaderFreshness(0);
+  } finally {
+    clearTimeout(timeout);
+    globalAlarmPending = false;
   }
 }
 

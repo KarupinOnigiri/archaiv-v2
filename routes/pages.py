@@ -324,23 +324,20 @@ def audit_log_page():
 
     # Only admins can filter by staff_id (non-admins always get their own
     # entries), so only fetch the staff dropdown options for admins.
-    staff_options = []
-    if g.staff["role"] == "admin":
-        conn = get_db_connection()
-        staff_options = conn.execute(
-            """
-            SELECT staff.id, staff.username,
-                   members.first_name, members.last_name, members.middle_name, members.suffix
-            FROM staff
-            JOIN members ON staff.member_id = members.id
-            ORDER BY members.last_name, members.first_name
-            """
-        ).fetchall()
-        conn.close()
-
-    # Match the log's staff scope even for the filter vocabulary.
     conn = get_db_connection()
     try:
+        staff_options = []
+        if g.staff["role"] == "admin":
+            staff_options = conn.execute(
+                """
+                SELECT staff.id, staff.username,
+                       members.first_name, members.last_name, members.middle_name, members.suffix
+                FROM staff
+                JOIN members ON staff.member_id = members.id
+                ORDER BY members.last_name, members.first_name
+                """
+            ).fetchall()
+        # Scope actions to the same records as the table.
         scope = () if g.staff["role"] == "admin" else (g.staff["id"],)
         where = "WHERE staff_id = ?" if scope else ""
         action_options = [row[0] for row in conn.execute(

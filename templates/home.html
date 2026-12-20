@@ -471,8 +471,7 @@ function dashRefreshRelativeTimes() {
     el.textContent = dashRelativeTime(el.dataset.timestamp);
   });
 }
-dashRefreshRelativeTimes();
-setInterval(dashRefreshRelativeTimes, 60000);
+
 
 // # # # "Due in ..." countdowns for the Due Soon panel --------------------
 // Mirrors dashRelativeTime but counts forward - every row is guaranteed still
@@ -495,8 +494,31 @@ function dashRefreshDueIn() {
     el.textContent = dashDueIn(el.dataset.due);
   });
 }
-dashRefreshDueIn();
-setInterval(dashRefreshDueIn, 60000);
+(function watchDashboardTimes() {
+  const dashboard = document.querySelector('.dashboard-overview');
+  function refresh() {
+    if (!document.hidden) {
+      dashRefreshRelativeTimes();
+      dashRefreshDueIn();
+    }
+  }
+  refresh();
+  const theme = new MutationObserver(dashRenderStatusChart);
+  theme.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  const timer = setInterval(refresh, 60000);
+  document.addEventListener('visibilitychange', refresh);
+  document.addEventListener('htmx:beforeCleanupElement', function cleanup(event) {
+    if (!dashboard || !event.detail.elt.contains(dashboard)) return;
+    clearInterval(timer);
+    clearInterval(window.__dashHeaderSubtitleInterval);
+    window.__dashHeaderSubtitleInterval = null;
+    theme.disconnect();
+    window.__dashStatusChart?.destroy();
+    window.__dashStatusChart = null;
+    document.removeEventListener('visibilitychange', refresh);
+    document.removeEventListener('htmx:beforeCleanupElement', cleanup);
+  });
+})();
 
 // # # # Asset status doughnut chart ---------------------------------------
 function dashThemeColor(varName) {
@@ -559,15 +581,6 @@ function dashRenderStatusChart() {
   });
 }
 dashRenderStatusChart();
-
-// Chart colors are read once at creation time (not watched live), so
-// redraw when the theme toggles - same pattern reports.html uses for
-// its own charts.
-new MutationObserver(function (mutations) {
-  for (const m of mutations) {
-    if (m.attributeName === 'data-theme') dashRenderStatusChart();
-  }
-}).observe(document.documentElement, { attributes: true });
 
 // --- Keyboard shortcuts (Dashboard) ---
 // Alt+N/Alt+R mirror Transactions' checkout/return shortcuts; Alt+M/Alt+A mirror

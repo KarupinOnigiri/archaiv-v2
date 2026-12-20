@@ -155,24 +155,25 @@ def inject_csrf_token():
         (token,),
     ).fetchone()
 
-    # Skip the notifications query for anonymous requests - feeds base.html's bell dropdown.
+    # HTMX fragments never render the bell, dashboard or sidebar.
+    render_shell = staff_member and (request.endpoint == "home" or request.blueprint == "pages")
     notifications, unread_notifications_count = (
         get_notification_bell_context(
             conn, staff_member["staff_id"], staff_member["role"], staff_member
         )
-        if staff_member
+        if render_shell
         else ([], 0)
     )
     # Sidebar "Approvals" badge count - see get_pending_approvals_count for scoping rules.
     pending_approvals_count = (
         get_pending_approvals_count(conn, staff_member["staff_id"], staff_member["role"])
-        if staff_member
+        if render_shell
         else 0
     )
     # Badge for the admin-only System sidebar link.
     open_feedback_count = (
         get_open_feedback_count(conn)
-        if staff_member and staff_member["role"] == "admin"
+        if render_shell and staff_member["role"] == "admin"
         else 0
     )
     # Available in every template so base.html/pages can gate nav links and widgets on their own.
@@ -187,13 +188,13 @@ def inject_csrf_token():
     # the sidebar link is gated too.
     active_alarm_count = (
         get_alarm_status(conn)["active_count"]
-        if staff_member and staff_member["role"] in MONITORING_VIEW_ROLES and feature_flags["monitoring"]
+        if render_shell and staff_member["role"] in MONITORING_VIEW_ROLES and feature_flags["monitoring"]
         else 0
     )
     # Only page navigation renders the sidebar.
     nav_borrowed = nav_loan_overdue = nav_scheduled = 0
     nav_maintenance = nav_service_overdue = 0
-    if staff_member and (request.endpoint == "home" or request.blueprint == "pages"):
+    if render_shell:
         if feature_flags["assets"]:
             nav_maintenance, nav_service_overdue = get_maintenance_badge_counts(conn)
         if feature_flags["transactions"]:

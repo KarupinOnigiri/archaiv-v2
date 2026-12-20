@@ -869,7 +869,7 @@
           (function () {
             function updateDashHeaderSubtitle() {
               var el = document.getElementById('dash-header-subtitle');
-              if (!el) return;
+              if (!el || document.hidden) return;
               var now = new Date();
               var dateStr = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
               var timeStr = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
