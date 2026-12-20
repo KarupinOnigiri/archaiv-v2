@@ -84,10 +84,8 @@ protect against before relying on it), generates `.env` with a fresh
 `SECRET_KEY` and `DB_ENCRYPTION_KEY`, and runs the application once to
 create and harden `instance/toolroom.db`.
 
-**The `DB_ENCRYPTION_KEY` printed by the script must be copied somewhere
-other than this SD card** (a password manager, a printed note kept
-elsewhere - anywhere other than the device it is protecting). There is
-no recovery path if the card fails and that key only ever existed on it.
+**Save the database key from the private `.env` in a protected location off the Pi.**
+Setup no longer displays the key. Losing the only copy prevents recovery of encrypted backups.
 
 If encryption is not desired (faster setup, no compile step - the
 file-permission hardening below still applies either way):
@@ -263,16 +261,107 @@ against, and the optional database-encryption layer on top of it.
 
 ## Updating the app later
 
+Use a maintenance window with supervised access to the exit. Stop new loans and returns,
+finish pending scanner uploads and close open carts. The following examples assume
+the web service runs as `toolroom` in `/opt/toolroom`, the database lives in
+`instance/`, and uploads live in `static/uploads/`. Check actual paths first.
+The listener unit may use a separate checkout under `/home/pi/toolroom`.
+Record both revisions, unit files, service users and Python environments.
+Keep a protected offline copy of both configuration files and the database key.
+The snapshot deliberately excludes credentials, code and the virtual environment.
+
+### Before changing code
+
+Use the web virtual environment. Run the configuration check as a user able to read
+both configurations. If different accounts own them, use protected copies for the
+comparison and separately check directory permissions as the web user. Do not make
+secrets world-readable. The checker reads files only and cannot see service overrides.
+If the installed release predates these tools, run the rehearsal on a separate copy
+of the release first. Do not start new code against the only copy of the database.
+
 ```bash
 cd /opt/toolroom
-sudo systemctl stop toolroom.service
-sudo -u toolroom git pull
-sudo -u toolroom .venv/bin/pip install -r requirements.txt   # if requirements.txt changed
-sudo systemctl start toolroom.service
+sudo -u toolroom git status --short --branch
+sudo systemctl cat toolroom.service toolroom-rfid-listener.service
+sudo -u toolroom .venv/bin/python tools/pi_preflight.py --controller /home/pi/toolroom/pi_controller
+df -h /opt/toolroom
 ```
 
-Migrations (`migrations/*.sql`) run automatically on the next startup -
-no manual step is required.
+Resolve warnings before continuing. Verify the backup destination is actually mounted,
+private and writable by the service account. A missing USB mount can otherwise fill the SSD.
+Pause the optional external backup timer if enabled and allow any running backup to finish.
+Run these commands in the same Bash session, stopping on any error.
+
+```bash
+set -e
+mountpoint -q /mnt/usb
+snapshot="/mnt/usb/archaiv-$(date +%Y%m%d-%H%M%S)"
+rehearsal="/var/lib/archaiv-review/$(date +%Y%m%d-%H%M%S)"
+sudo install -d -m 700 -o toolroom -g toolroom /var/lib/archaiv-review
+sudo -u toolroom test -w /mnt/usb
+sudo systemctl stop toolroom-rfid-listener.service
+sudo systemctl stop toolroom.service
+sudo -u toolroom .venv/bin/python tools/recovery.py snapshot "$snapshot"
+sudo -u toolroom .venv/bin/python tools/recovery.py stage "$rehearsal" --source "$snapshot"
+```
+
+Staging checks the database,
+copies and compares uploads and clears old browser sessions in the staged copy only.
+A verified copy still needs a functional check of staff access, asset photos, loans,
+reservations and detection records. Never mix sidecars from different snapshots.
+
+### Trial and rollback
+
+Keep the previous application, database, uploads and virtual environment together.
+Use a separate clean checkout with its own virtual environment and a protected copy
+of the web configuration. Install the staged directories into this checkout only.
+The example assumes a prepared checkout at `/opt/toolroom-candidate` with no existing
+instance or uploads. Ensure its configuration has no absolute production instance override.
+Use the same database driver and key. Disable external jobs and keep the reader stopped.
+
+```bash
+cd /opt/toolroom-candidate
+test ! -e instance
+test ! -e static/uploads
+sudo -u toolroom cp -a "$rehearsal"/instance .
+sudo -u toolroom cp -a "$rehearsal"/static/uploads static/
+sudo -u toolroom env TOOLROOM_TESTING=1 TOOLROOM_INSTANCE_DIR="$PWD/instance" FLASK_HOST=127.0.0.1 FLASK_PORT=5051 .venv/bin/python wsgi.py
+```
+
+Use an SSH tunnel to port 5051 or a local client. For the loopback HTTP trial only, set COOKIE_SECURE=0 in the candidate environment if production uses HTTPS. Stop the trial process after checking it.
+Discard trial data from consideration for production. Keep the original install in place
+until the candidate passes. If the trial fails, restart the unchanged installation.
+
+```bash
+sudo systemctl start toolroom.service
+curl --fail --retry 5 --retry-connrefused http://127.0.0.1:5000/health
+sudo systemctl start toolroom-rfid-listener.service
+sudo systemctl status toolroom.service toolroom-rfid-listener.service --no-pager
+```
+
+Adjust the health address for the actual bind and port. Resume any paused timer and
+confirm reader heartbeat and relay behavior with an operator present. For a later
+cutover, record the original systemd unit paths first and use a fresh verified copy.
+To roll back after switching service paths, stop both units, snapshot the failed release,
+restore the original units and configuration, run `sudo systemctl daemon-reload`, then
+use the restart sequence above. If any real transactions occurred after cutover, reconcile
+them before reopening the old database. Reverting Git alone cannot restore database state.
+
+### Laptop checks and Pi follow-up
+
+Run `python -m tools.pi_scale_check` from the repository in the web environment.
+It uses a temporary SQLite database with 1,000 and 10,000 rows in each measured table.
+Each query has five warmups and 50 measured reads. The history case uses one frequent
+borrower. Python allocation samples cover 3,000 reads and exclude native SQLite memory.
+These are synthetic SQL measurements. Keep them separate from physical RFID timings.
+
+On the headless Pi, check restart limits, actual service ownership and permissions,
+boot recovery, disk capacity, log rotation, RAM over a working day, wired LAN with
+internet disconnected, USB and network reconnects, physical card clearance and BCM 17.
+Verify the listener runs once. Review `journalctl -u toolroom -u toolroom-rfid-listener`
+and the web log rotation (5 MiB per file, five retained copies). Check the WAL size
+in System Health. A retained WAL can be reused after checkpointing. Avoid manually
+deleting it or forcing a checkpoint while staff are working.
 
 ## Backups
 

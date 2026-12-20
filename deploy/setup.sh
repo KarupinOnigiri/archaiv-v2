@@ -131,9 +131,8 @@ database.init_db()
 print('Database ready at', database.DB_PATH)
 print('Encryption:', 'ON' if database.DB_ENCRYPTION_KEY else 'off')
 " || {
-  echo "    (non-fatal) Database init check timed out or errored --"
-  echo "    this can happen harmlessly depending on environment; verify"
-  echo "    manually with: .venv/bin/python wsgi.py"
+  echo "Database initialization failed or timed out. Check configuration before starting services." >&2
+  exit 1
 }
 
 echo ""

@@ -7,7 +7,11 @@ After=network.target
 Wants=network-online.target
 After=network-online.target
 
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
 [Service]
+UMask=0077
 Type=simple
 # Adjust these two if you didn't install to /opt/toolroom or aren't using a
 # dedicated `toolroom` user -- see DEPLOYMENT.md. Whatever user you pick
@@ -25,8 +29,6 @@ ExecStart=/opt/toolroom/.venv/bin/python /opt/toolroom/wsgi.py
 # instead of hammering the SD card with restart attempts forever.
 Restart=on-failure
 RestartSec=5
-StartLimitIntervalSec=60
-StartLimitBurst=5
 
 # Mild sandboxing -- safe defaults that don't need anything the app
 # actually touches (instance/, static/uploads/, backups/, toolroom.log

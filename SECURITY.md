@@ -155,8 +155,9 @@ as well, independent of whether encryption is enabled.
 
 ### Restoring an encrypted backup
 
-Same procedure as any backup: copy the file to `instance/toolroom.db`
-with the application stopped. Files produced by
+With the app stopped, stage the backup in a fresh directory and preserve the
+previous instance together with any WAL and SHM files. Follow the verified
+recovery rehearsal in [DEPLOYMENT.md](DEPLOYMENT.md#trial-and-rollback). Files produced by
 `sqlite3.Connection.backup()` are self-contained, so there are no
 separate `-wal`/`-shm` files to account for. `DB_ENCRYPTION_KEY` must
 already be set to the same key for the application to open it

@@ -22,7 +22,11 @@ Description=Tool-room RFID/alarm headless controller
 After=network.target pcscd.service toolroom.service
 Wants=pcscd.service
 
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
 [Service]
+UMask=0077
 Type=simple
 User=pi
 WorkingDirectory=/home/pi/toolroom
