@@ -50,7 +50,7 @@
     </tr>
     {% else %}
     <tr role="row">
-      <td role="cell" colspan="6" class="py-8 text-center text-sm text-base-content/50">No reservations found.
+      <td role="cell" colspan="6" class="py-8 text-center text-sm text-base-content/50">{% if status_filter == 'scheduled' %}No upcoming or active reservations.{% else %}No reservations found.{% endif %}
         <div>{{ empty_reset() }}</div>
       </td>
     </tr>

@@ -214,6 +214,7 @@ function formatDateTime12h(raw, opts) {
     const count = container.querySelector('[data-total-count]');
     const label = document.querySelector(`[data-results-for="${container.id}"]`);
     if (count && label) {
+      delete label.dataset.loadError;
       const total = Number(count.dataset.totalCount);
       const text = `${resultNumberFormat.format(total)} result${total === 1 ? '' : 's'}`;
       if (label.textContent !== text) label.textContent = text;
@@ -1461,11 +1462,19 @@ document.body.addEventListener('htmx:beforeRequest', ({ detail }) => {
   const { target, xhr, elt } = detail;
   if (!target?.matches('[data-reset-filters]') || elt === document.body) return;
   busyTables.set(target, xhr);
+  const label = document.querySelector('[data-results-for="' + target.id + '"]');
+  if (label && !target.querySelector('[data-total-count]')) label.textContent = 'Loading records…';
   target.setAttribute('aria-busy', 'true');
   xhr.addEventListener('loadend', () => {
     if (busyTables.get(target) !== xhr) return;
     busyTables.delete(target);
     target.removeAttribute('aria-busy');
+    if (label && (xhr.status === 0 || xhr.status >= 400)) {
+      label.dataset.loadError = 'true';
+      label.textContent = target.querySelector('[data-total-count]')
+        ? 'Could not refresh. Showing previous results.'
+        : 'Could not load records. Try refreshing the list.';
+    }
   }, { once: true });
 });
 document.body.addEventListener('htmx:beforeRequest', (event) => {
