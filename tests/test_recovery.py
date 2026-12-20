@@ -52,7 +52,7 @@ def test_reject_corrupt_or_empty(tmp_path):
             backup_db.verify_database(path)
 
 
-def test_stage_snapshot_outside_instance(isolated, tmp_path, conn, asset_id):
+def test_stage_snapshot_outside_instance(isolated, tmp_path, conn, asset_id, as_admin):
     from tools.recovery import prepare
     root = tmp_path / "release"
     photo = root / "static/uploads/assets/photo.png"
@@ -70,6 +70,8 @@ def test_stage_snapshot_outside_instance(isolated, tmp_path, conn, asset_id):
     db = database.sqlite3.connect(str(restored / "instance/toolroom.db"))
     try:
         assert db.execute("SELECT name FROM assets WHERE id=?", (asset_id,)).fetchone()[0] != "Later"
+        assert db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
+        assert conn.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1
     finally:
         db.close()
     with pytest.raises(ValueError):
@@ -78,3 +80,21 @@ def test_stage_snapshot_outside_instance(isolated, tmp_path, conn, asset_id):
     with pytest.raises(database.sqlite3.Error):
         prepare("stage", tmp_path / "failed", snapshot, backup_db)
     assert not (tmp_path / "failed").exists()
+
+
+def test_upgrade_rehearsal_preserves_pre_phase_data(conn, asset_id, member_id):
+    # Simulate the previous schema by undoing only the three additive indexes.
+    for name in ("idx_active_tag_suffix", "idx_transactions_member_time", "idx_transactions_asset_time"):
+        conn.execute("DROP INDEX " + name)
+    conn.execute("DELETE FROM schema_migrations WHERE filename >= '0068'")
+    conn.execute("INSERT INTO transactions(asset_id,member_id) VALUES (?,?)", (asset_id, member_id))
+    conn.execute("INSERT INTO rfid_events(rfid_tag_scanned,classification) VALUES ('demo','authorized')")
+    conn.commit()
+    database.init_db()
+    database.init_db()
+    assert conn.execute("SELECT asset_id,member_id FROM transactions").fetchone()[:] == (asset_id, member_id)
+    assert conn.execute("SELECT rfid_tag_scanned FROM rfid_events").fetchone()[0] == "demo"
+    assert conn.execute("PRAGMA foreign_key_check").fetchone() is None
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+    assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+    assert conn.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()[0] == 0

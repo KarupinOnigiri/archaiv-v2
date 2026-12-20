@@ -1,5 +1,6 @@
 """Offline release snapshot and restore rehearsal. Never overwrite a live tree."""
 import argparse
+from contextlib import closing
 import filecmp
 from pathlib import Path
 import shutil
@@ -57,6 +58,13 @@ def prepare(action, destination, source, backup, revision=None):
             shutil.copy2(original, db)
             shutil.copy2(source / "revision.txt", tree / "revision.txt")
         backup.verify_database(db)
+        if action == "stage":
+            # A restored snapshot must never reactivate an old login cookie.
+            with closing(backup.sqlite3.connect(str(db))) as connection:
+                backup._unlock(connection)
+                connection.execute("DELETE FROM sessions")
+                connection.commit()
+            backup.verify_database(db)
         copy_uploads(source / UPLOADS, tree / UPLOADS)
         tree.rename(destination)
 
