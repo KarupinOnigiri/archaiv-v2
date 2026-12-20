@@ -812,11 +812,11 @@ html[data-sidebar="light"] #sidebar-nav .sidebar-link .nav-count[data-overdue] {
 #account-menu-trigger .sidebar-label > span:last-child { font-size: .625rem; }
 #account-menu-trigger {
   height: 2.875rem;
-  padding: .375rem .25rem;
+  padding: .375rem calc(.25rem + 1px);
   white-space: nowrap;
   overflow: hidden;
-  border: 1px solid var(--nav-rule);
-  background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
+  border: 0;
+  background: transparent;
   border-radius: .75rem;
 }
 #account-menu-trigger:hover, #account-menu[open] #account-menu-trigger {
@@ -854,10 +854,6 @@ html[data-sidebar="light"] #sidebar-nav .sidebar-link .nav-count[data-overdue] {
   opacity: 0;
   pointer-events: none;
   transition: none;
-}
-#sidebar.collapsed #account-menu-trigger {
-  background: transparent;
-  border-color: transparent;
 }
 #sidebar.collapsed #sidebar-account {
   box-shadow: inset 0 1px var(--nav-rule);
