@@ -157,6 +157,9 @@ async function saveArchivePurgeSettings() {
 }
 
 async function runArchivePurgeNow() {
+  if (!await confirmRemoval('Permanently purge eligible records?',
+      'This uses the saved retention period. Eligible archived records cannot be restored here. Check your latest backup first.',
+      'Purge records')) return;
   const errorBox = document.getElementById('archive-purge-settings-error');
   errorBox.classList.add('invisible');
   const btn = document.getElementById('archive-purge-now-btn');

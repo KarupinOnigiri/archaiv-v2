@@ -115,6 +115,9 @@ def test_run_now_starts_backup(as_admin, conn, monkeypatch):
     resp = client.post("/api/v1/backup-settings/run-now", headers={"X-CSRF-Token": csrf})
     assert resp.status_code == 202
     assert resp.get_json()["message"] == "Backup started"
+    job = resp.get_json()["job"]
+    assert _wait_until(lambda: client.get("/api/v1/backup-settings/jobs/" + job).get_json()["state"] == "complete")
+    assert staff_service.manual_backup_status(job, -1) == "unknown"
 
 
 def test_run_now_records_last_backup_at(as_admin, conn, monkeypatch):
@@ -266,3 +269,27 @@ def test_delete_not_found(as_admin, monkeypatch, tmp_path):
         headers={"X-CSRF-Token": csrf},
     )
     assert resp.status_code == 404
+
+
+def test_integrity_requires_admin_and_csrf(as_admin):
+    client, csrf, _ = as_admin
+    url = "/api/v1/backup-settings/integrity"
+    assert client.post(url).status_code == 403
+    assert client.post(url, headers={"X-CSRF-Token": csrf}).get_json()["result"] == "ok"
+
+
+def test_integrity_rejects_non_admin(as_in_charge):
+    client, csrf, _ = as_in_charge
+    assert client.post("/api/v1/backup-settings/integrity", headers={"X-CSRF-Token": csrf}).status_code == 403
+
+
+def test_backup_warnings(as_admin, conn, monkeypatch, tmp_path):
+    from datetime import datetime, timedelta
+    from services.backup_service import _set_last_backup_at
+    monkeypatch.setattr(backup_db, "DEFAULT_BACKUP_DIR", str(tmp_path))
+    monkeypatch.setattr(staff_service, "get_auto_backup_enabled", lambda c: True)
+    _set_last_backup_at(conn, datetime.now() - timedelta(days=10))
+    conn.execute("INSERT INTO audit_log(action) VALUES ('manual_backup_failed')")
+    conn.commit()
+    context = staff_service.get_backup_settings_context(conn)
+    assert context["backup_failed"] and context["backup_overdue"]

@@ -1894,3 +1894,19 @@ def system_health():
     response = make_response(render_template("staff/_health.html", readings=readings, checked=datetime.now()))
     response.cache_control.no_store = True
     return response
+
+
+@staff_bp.route("/backup-settings/integrity", methods=["POST"])
+@roles_required("admin")
+@limiter.limit("2 per minute")
+def verify_database_integrity():
+    from services.backup_service import check_integrity
+    return jsonify({"result": check_integrity()})
+
+
+@staff_bp.route("/backup-settings/jobs/<job>")
+@roles_required("admin")
+def backup_job_status(job):
+    response = jsonify({"state": staff_service.manual_backup_status(job, g.staff["id"])})
+    response.cache_control.no_store = True
+    return response

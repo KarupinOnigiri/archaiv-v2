@@ -15,7 +15,11 @@ from datetime import datetime
 from database import DB_PATH, DB_ENCRYPTION_KEY, sqlite3, harden_backup_file
 
 ROOT_DIR = os.path.abspath(os.path.dirname(__file__))
-DEFAULT_BACKUP_DIR = os.path.join(ROOT_DIR, "backups")
+# Isolate laptop demos and test instances from production retention.
+DEFAULT_BACKUP_DIR = os.path.join(
+    os.path.dirname(DB_PATH) if os.environ.get("TOOLROOM_TESTING") == "1" else ROOT_DIR,
+    "backups",
+)
 
 # Backups to keep before pruning oldest; only ever deletes toolroom_*.db files it wrote itself.
 KEEP_LAST_N = 5

@@ -6,8 +6,7 @@
               onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
     </div>
     <p class="text-sm text-base-content/70 mb-4">
-      Permanently delete <strong>{{ filename }}</strong>? This can't be undone - there's no archive/undo for backup files
-      like there is for most other deletes in this app.
+      Permanently delete <strong>{{ filename }}</strong>? This removes the recovery copy permanently. Your current records will stay in place.
     </p>
 
     <div id="delete-backup-error" class="alert alert-error text-sm mb-3 py-2 hidden"></div>
@@ -21,7 +20,7 @@
 
     <div class="modal-action">
       <button type="button" class="btn" onclick="this.closest('.modal').remove()">Cancel</button>
-      <button type="button" class="btn btn-error" onclick="submitDeleteBackupForm('{{ filename }}')">Delete</button>
+      <button id="delete-backup-submit" type="button" class="btn btn-error" onclick="submitDeleteBackupForm('{{ filename }}')">Delete</button>
     </div>
   </div>
 </div>
@@ -31,6 +30,8 @@
 // the acting admin's own password - same check_password_hash
 // re-confirmation pattern as staff/_reactivate_modal.html.
 async function submitDeleteBackupForm(filename) {
+  const submit = document.getElementById('delete-backup-submit');
+  if (submit.disabled) return;
   const errorBox = document.getElementById('delete-backup-error');
   errorBox.classList.add('hidden');
 
@@ -41,6 +42,7 @@ async function submitDeleteBackupForm(filename) {
     return;
   }
 
+  submit.disabled = true;
   try {
     const res = await fetch(`/api/v1/backup-settings/delete/${encodeURIComponent(filename)}`, {
       method: 'DELETE',
@@ -68,6 +70,8 @@ async function submitDeleteBackupForm(filename) {
   } catch (err) {
     errorBox.textContent = "That backup couldn't be deleted";
     errorBox.classList.remove('hidden');
+  } finally {
+    submit.disabled = false;
   }
 }
 </script>

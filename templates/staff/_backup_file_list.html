@@ -5,10 +5,11 @@
 <div class="flex items-center justify-between gap-3 px-3 py-2 text-sm" data-backup-filename="{{ b.name }}">
   <div class="min-w-0">
     <p class="font-medium truncate">{{ b.name }}</p>
-    <p class="text-xs text-base-content/40">{{ b.created_at | format_date }} &middot; {{ "%.1f"|format(b.size_bytes / 1048576) }} MB</p>
+    <p class="text-xs text-base-content/70">{{ b.created_at | format_date }} &middot; {{ "%.1f"|format(b.size_bytes / 1048576) }} MB</p>
   </div>
   <div class="flex items-center gap-1 shrink-0">
-    <a href="/api/v1/backup-settings/download/{{ b.name }}" class="btn btn-ghost btn-xs" download>
+    <a href="/api/v1/backup-settings/download/{{ b.name }}" class="btn btn-ghost btn-xs" download aria-label="Download {{ b.name }}"
+       onclick="showToast('Backup download requested', 'success')">
       Download
     </a>
     <!-- Styled modal (not a native hx-confirm) since this delete is permanent
@@ -26,5 +27,5 @@
   </div>
 </div>
 {% else %}
-<p class="text-sm text-base-content/40 text-center py-4">No backups yet.</p>
+<p class="text-sm text-base-content/70 text-center py-4">No backups yet.</p>
 {% endfor %}

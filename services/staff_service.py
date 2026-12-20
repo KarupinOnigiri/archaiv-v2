@@ -2586,10 +2586,20 @@ def list_backups():
 
 def get_backup_settings_context(conn):
     """Everything nga gikinahanglan sa System page's Backup card sa usa ka call."""
+    enabled = get_auto_backup_enabled(conn)
+    interval = get_auto_backup_interval_hours(conn)
+    last = get_last_backup_at(conn)
+    latest = conn.execute("""
+        SELECT id, action FROM audit_log WHERE action IN
+        ('ran_manual_backup','ran_scheduled_backup','manual_backup_failed','scheduled_backup_failed')
+        ORDER BY id DESC LIMIT 1
+    """).fetchone()
     return {
-        "enabled": get_auto_backup_enabled(conn),
-        "interval_hours": get_auto_backup_interval_hours(conn),
-        "last_backup_at": get_last_backup_at(conn),
+        "backup_failed": bool(latest and latest["action"].endswith("_failed")),
+        "backup_overdue": enabled and last is not None and datetime.now() > last + timedelta(hours=interval, minutes=30),
+        "enabled": enabled,
+        "interval_hours": interval,
+        "last_backup_at": last,
         "backups": list_backups(),
         "keep_last_n": backup_db.KEEP_LAST_N,
     }
@@ -2624,28 +2634,42 @@ def update_backup_settings(conn, data, acting_staff_id):
     return {"message": "Backup settings updated", "enabled": enabled, "interval_hours": interval_hours}, None
 
 
+# The Pi runs a single Waitress process. Keep only recent manual job outcomes.
+_backup_results = {}
+_results_lock = threading.Lock()
+
+
+def manual_backup_status(job, staff_id):
+    with _results_lock:
+        return _backup_results.get((job, staff_id), "unknown")
+
+
 def trigger_manual_backup(acting_staff_id):
-    """Manual backup; mo-run gyud unconditionally regardless sa enabled
-    toggle or sa schedule interval. Mo-run sa background thread (dili
-    mo-block sa request) - naay dakong DB o hinay nga SD card mahimong
-    modugay pa gyud ang backup, so dili maayo hulaton dayon sa parehas nga
-    request/thread. Mo-balik dayon "started"; ang frontend mag-poll sa
-    manage-form endpoint para makita kung human na (last_backup_at
-    nausab)."""
+    import uuid
+    job = uuid.uuid4().hex
+    key = (job, acting_staff_id)
+    with _results_lock:
+        if len(_backup_results) >= 64:
+            _backup_results.pop(next(iter(_backup_results)))
+        _backup_results[key] = "running"
+
     def _run_in_background():
-        ok = run_backup_now()
-        if ok:
+        ok = False
+        try:
+            ok = run_backup_now()
             log_action(
                 staff_id=acting_staff_id,
-                action="ran_manual_backup",
+                action="ran_manual_backup" if ok else "manual_backup_failed",
                 target_table="app_settings",
-                details="Triggered an on-demand database backup from the System page",
+                details="Manual backup completed" if ok else "Manual backup did not complete",
             )
-        else:
-            logger.warning(f"Manual backup (triggered by staff_id={acting_staff_id}) failed.")
+        finally:
+            with _results_lock:
+                if key in _backup_results:
+                    _backup_results[key] = "complete" if ok else "failed"
 
     threading.Thread(target=_run_in_background, daemon=True).start()
-    return {"message": "Backup started", "started": True}, None
+    return {"message": "Backup started", "started": True, "job": job}, None
 
 
 def resolve_backup_path(filename):

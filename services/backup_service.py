@@ -64,6 +64,9 @@ def run_backup_now():
         return False
     try:
         return _run_backup()
+    except Exception:
+        logger.exception("Backup did not complete")
+        return False
     finally:
         _backup_lock.release()
 
@@ -112,3 +115,26 @@ def run_scheduled_backup():
         target_table="app_settings",
         details="Automatic database backup completed" if success else "Automatic database backup failed - check the server log",
     )
+
+
+_check_lock = threading.Lock()
+
+
+def check_integrity():
+    """Run only at an administrator's request, without returning row contents."""
+    if not _check_lock.acquire(blocking=False):
+        return "busy"
+    try:
+        conn = get_db_connection()
+        try:
+            check = conn.execute("PRAGMA integrity_check(1)").fetchone()
+            if not check or check[0] != "ok":
+                return "failed"
+            return "failed" if conn.execute("PRAGMA foreign_key_check").fetchone() else "ok"
+        finally:
+            conn.close()
+    except Exception:
+        logger.exception("Database integrity check could not complete")
+        return "unavailable"
+    finally:
+        _check_lock.release()
