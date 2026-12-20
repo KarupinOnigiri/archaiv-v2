@@ -305,7 +305,7 @@ def global_search(conn, query, staff, feature_flags):
     # template this renders.
     result = {
         "query": query, "quick_actions": [], "settings": [], "account_actions": [],
-        "pages": [], "assets": [], "members": [], "staff_results": [],
+        "pages": [], "assets": [], "members": [], "staff_results": [], "transactions": [],
     }
     if len(query) < MIN_QUERY_LENGTH:
         return result
@@ -320,6 +320,24 @@ def global_search(conn, query, staff, feature_flags):
         result["assets"] = _search_assets(conn, like)
     if feature_flags.get("members"):
         result["members"] = _search_members(conn, like)
+    if feature_flags.get("transactions"):
+        # Reuse the capped, permission-filtered matches instead of scanning loan history.
+        filters, params = [], []
+        for field, matches in (("asset_id", result["assets"]), ("member_id", result["members"])):
+            if matches:
+                filters.append(f"t.{field} IN ({','.join('?' for _ in matches)})")
+                params.extend(row["id"] for row in matches)
+        if query.startswith("#") and query[1:].isascii() and query[1:].isdigit() and len(query) <= 19:
+            filters.append("t.id = ?")
+            params.append(int(query[1:]))
+        if filters:
+            result["transactions"] = conn.execute(f"""
+                SELECT t.id, t.status, t.time_out, a.name, a.asset_type, m.first_name, m.last_name
+                FROM transactions t JOIN assets a ON a.id = t.asset_id
+                JOIN members m ON m.id = t.member_id
+                WHERE {" OR ".join(filters)}
+                ORDER BY t.time_out DESC, t.id DESC LIMIT 3
+            """, params).fetchall()
     if staff["role"] == "admin":
         result["staff_results"] = _search_staff(conn, like)
 

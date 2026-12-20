@@ -3608,9 +3608,19 @@ document.addEventListener('click', function (e) {
 function closeGlobalSearch() {
   const input = document.getElementById('global-search-input');
   const results = document.getElementById('global-search-results');
-  if (input) { input.value = ''; input.blur(); }
+  if (input) { htmx.trigger(input, 'htmx:abort'); input.value = ''; input.blur(); }
   if (results) results.innerHTML = '';
 }
+
+document.addEventListener('input', event => {
+  if (event.target.id !== 'global-search-input') return;
+  htmx.trigger(event.target, 'htmx:abort');
+  document.getElementById('global-search-results').replaceChildren();
+});
+document.body.addEventListener('htmx:beforeRequest', event => {
+  const input = event.detail.elt;
+  if (input.id === 'global-search-input' && input.value.trim().length < 2) event.preventDefault();
+});
 
 // Replays the dropdown's fade/slide-in (base.html's .global-search-dropdown-in
 // keyframe) every time htmx swaps fresh results into it - removing then
@@ -3620,6 +3630,22 @@ function closeGlobalSearch() {
 document.body.addEventListener('htmx:afterSwap', function (e) {
   const results = e.target;
   if (!results || results.id !== 'global-search-results') return;
+  const term = document.getElementById('global-search-input').value.trim();
+  if (term.length < 2) return results.replaceChildren();
+  // Treat search text as literal text, including markup and regex punctuation.
+  const pattern = new RegExp(term.replace(/[.*+?^{}$()|[\]\\]/g, '\\$&'), 'ig');
+  for (const label of results.querySelectorAll('.global-search-result .truncate')) {
+    const value = label.textContent;
+    const fragment = document.createDocumentFragment();
+    let start = 0;
+    for (const match of value.matchAll(pattern)) {
+      const mark = document.createElement('mark');
+      mark.textContent = match[0];
+      fragment.append(value.slice(start, match.index), mark);
+      start = match.index + match[0].length;
+    }
+    if (start) label.replaceChildren(fragment, value.slice(start));
+  }
   results.classList.remove('global-search-dropdown-in');
   void results.offsetWidth;
   results.classList.add('global-search-dropdown-in');
@@ -3647,7 +3673,10 @@ function handleGlobalSearchKeydown(e) {
     index = (index + 1) % items.length;
   } else if (e.key === 'ArrowUp') {
     e.preventDefault();
-    index = (index - 1 + items.length) % items.length;
+    index = index < 0 ? items.length - 1 : (index - 1 + items.length) % items.length;
+  } else if (e.altKey && (e.key === 'Home' || e.key === 'End')) {
+    e.preventDefault();
+    index = e.key === 'Home' ? 0 : items.length - 1;
   } else if (e.key === 'Enter') {
     e.preventDefault();
     // Deliberately NOT (current || items[0]).click() here - a real Enter

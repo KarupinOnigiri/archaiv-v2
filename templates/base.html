@@ -921,11 +921,11 @@
             <label class="field-with-icon flex items-center gap-2 h-9 pl-3.5 pr-2.5 rounded-full bg-base-200/70 border border-transparent text-base-content/50 has-[input:focus]:text-base-content/70 transition-all cursor-text">
               <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
               <input type="search" id="global-search-input" name="q" placeholder="Search"
-                     aria-label="Search inventory, members, and staff"
+                     aria-label="Search inventory, members, staff or transaction #ID"
                      autocomplete="off"
                      class="peer bg-transparent border-none outline-none text-sm text-base-content w-56 focus:w-96 transition-[width] duration-200 placeholder:text-base-content/40 [&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-cancel-button]:hidden"
                      hx-get="/api/v1/search"
-                     hx-trigger="input delay:300ms, focus[this.value.length >= 2]"
+                     hx-trigger="input[this.value.trim().length >= 2] delay:300ms, focus[this.value.trim().length >= 2]"
                      hx-target="#global-search-results"
                      hx-swap="innerHTML"
                      hx-sync="this:replace"

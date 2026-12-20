@@ -33,7 +33,7 @@
    border-t/margin when it isn't the first thing in the list - simpler than
    repeating a growing "{% if a or b or c %}" chain at every step. #}
 {%- if query | length >= 2 %}
-{% if not quick_actions and not settings and not account_actions and not pages and not assets and not members and not staff_results %}
+{% if not quick_actions and not settings and not account_actions and not pages and not assets and not members and not staff_results and not transactions %}
 <div class="px-4 py-6 text-sm table-secondary text-center">No matches for &quot;{{ query }}&quot;</div>
 {% else %}
 <div class="py-2">
@@ -147,6 +147,23 @@
     <span class="px-2 py-0.5 rounded-full text-[10px] font-medium bg-error/15 text-error shrink-0">Restricted</span>
     {% endif %}
   </div>
+  {% endfor %}
+  {% set ns.shown = True %}
+  {% endif %}
+
+  {% if transactions %}
+  <p class="search-group-title {% if ns.shown %}border-t border-base-200 mt-1{% endif %}">Recent transactions</p>
+  {% for t in transactions %}
+  <button type="button" class="global-search-result flex w-full items-center gap-3 px-3 py-2 hover:bg-base-200 text-left"
+          hx-get="/api/v1/transactions/{{ t.id }}/details-modal" hx-target="#modal-container" hx-swap="beforeend"
+          onclick="setTimeout(closeGlobalSearch, 0)">
+    <span class="text-xs table-secondary">#{{ t.id }}</span>
+    <span class="min-w-0 flex-1">
+      <span class="block text-sm font-medium truncate">{{ t.name }}</span>
+      <span class="block text-xs table-secondary truncate">{{ t.first_name }} {{ t.last_name }} · {{ t.time_out[:10] }}</span>
+    </span>
+    <span class="text-xs">{{ 'Consumed' if t.asset_type == 'consumable' else t.status | capitalize }}</span>
+  </button>
   {% endfor %}
   {% set ns.shown = True %}
   {% endif %}
