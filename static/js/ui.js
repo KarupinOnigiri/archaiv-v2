@@ -2221,9 +2221,13 @@ document.body.addEventListener('htmx:responseError', function (evt) {
     console.warn('Passive region request failed:', evt.detail);
     return;
   }
+  if (status === 429) {
+    showToast('Too many requests. Wait a minute before trying again.', 'warning');
+    return;
+  }
   const message = status === 403
     ? "You don't have permission to do that."
-    : "Something went wrong. Please try again.";
+    : "Request failed. Check the current record before repeating a change.";
   showToast(message, 'error');
 });
 document.body.addEventListener('htmx:sendError', function (evt) {
@@ -2231,7 +2235,7 @@ document.body.addEventListener('htmx:sendError', function (evt) {
     console.warn('Passive region request failed to send:', evt.detail);
     return;
   }
-  showToast("Network error - check your connection and try again.", 'error');
+  showToast("Connection lost. Reconnect and check any changes before trying again.", 'error');
 });
 
 // crypto.randomUUID() only exists in a "secure context" (HTTPS, or exactly

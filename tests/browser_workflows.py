@@ -41,15 +41,32 @@ def test_responsive_pages(channel, as_admin, conn, asset_id, member_id):
                 response = page.goto(base + path)
                 assert response.status == 200 and page.url.split("?")[0] == base + path
                 page.evaluate("document.fonts.ready")
-                for width in (1440, 820, 390):
+                for width in (1440, 1040, 820, 390):
                     page.set_viewport_size({"width": width, "height": 900})
                     page.evaluate("new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+                    compact = page.locator("#main-content .compact-filter-toolbar").count() > 0
+                    notice = width < 768 or (width < 1024 and not compact)
+                    assert page.locator(".app-size-notice").is_visible() == notice, (path, width)
+                    assert page.locator("#main-content").is_visible() != notice, (path, width)
                     overflow = page.evaluate("document.documentElement.scrollWidth - innerWidth")
                     if overflow > 1:
                         errors.append((path, width, overflow))
                 repeats = {url: n for url, n in requests.items() if n > 1}
                 if repeats:
                     errors.append((path, repeats))
+            page.set_viewport_size({"width": 1440, "height": 900})
+            page.goto(base + "/assets")
+            page.route("**/api/v1/assets**", lambda route: route.fulfill(status=429, json={}))
+            search = page.locator("#asset-search")
+            with page.expect_response(lambda r: "/api/v1/assets?" in r.url and "Drill" in r.url,
+                                      timeout=5000) as limited:
+                search.press_sequentially("Drill")
+            assert limited.value.status == 429
+            page.wait_for_timeout(250)
+            toast = page.locator("#toast-container").inner_text()
+            assert "Too many requests" in toast, (toast, errors)
+            assert search.input_value() == "Drill"
+
             page.goto(base + "/transactions")
             member = barcode_of(conn, "members", member_id)
             cart = start_session(client, csrf, member).get_json()["checkout_session_id"]

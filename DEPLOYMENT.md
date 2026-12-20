@@ -355,6 +355,31 @@ Each query has five warmups and 50 measured reads. The history case uses one fre
 borrower. Python allocation samples cover 3,000 reads and exclude native SQLite memory.
 These are synthetic SQL measurements. Keep them separate from physical RFID timings.
 
+For the Phase 7 regression checks, run these commands in the laptop clone.
+The pytest fixtures create a fresh database under a temporary directory.
+No running demo or production account is needed.
+
+- `python -m pytest -q` covers staff roles, competing checkouts and returns,
+  overlapping reservations, repeated scans, interrupted writes and restore failures.
+- `node tests/pi_queue_check.cjs` checks retry limits, connection loss during a
+  batch, storage failures and unconfirmed responses with simulated network calls.
+- `python -m pytest -q -s tests/soak_workflows.py` runs three staff sessions
+  from distinct simulated client addresses. Each reads 120 table fragments from
+  a database of 10,000 assets and 10,000 loans. Compare the three allocation
+  samples after garbage collection. The first 12 requests per client warm up
+  the app. Tracing adds overhead and excludes native allocations and browser RAM.
+- `python -m pytest -q tests/browser_workflows.py` needs the optional Python
+  Playwright package and locally installed Chrome and Edge. It starts a
+  temporary loopback server and checks ten pages at 1440, 1040, 820 and 390 CSS
+  pixels. At 820 only pages with compact filter toolbars show the workspace.
+  At 390 the desktop-size notice should appear. The desktop checks also cover
+  rate-limit feedback, offline checkout and a lost return reply.
+  These checks use Chromium. Inspect other browser engines separately if deployed.
+
+If a scan cannot be confirmed, reconnect and reopen the original cart or loan.
+Check the current status before rescanning. For a partial batch return, review
+the skipped loans individually. A lost reply can occur after a successful write.
+
 On the headless Pi, check restart limits, actual service ownership and permissions,
 boot recovery, disk capacity, log rotation, RAM over a working day, wired LAN with
 internet disconnected, USB and network reconnects, physical card clearance and BCM 17.
