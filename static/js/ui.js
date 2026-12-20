@@ -1332,6 +1332,7 @@ function markAllNotificationsRead() {
     },
   }).then((res) => {
     if (res.ok) {
+      sessionStorage.setItem('pending-toast', JSON.stringify({ message: 'All notifications marked as read', type: 'success' }));
       window.location.reload();
     } else if (res.status === 401) {
       showSessionTimeoutModal();

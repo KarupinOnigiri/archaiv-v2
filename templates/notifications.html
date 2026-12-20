@@ -121,6 +121,8 @@
 
 <script>
 function markOneNotificationRead(id, btn) {
+  if (btn.disabled) return;
+  btn.disabled = true;
   fetch(`/api/v1/notifications/${id}/mark-read`, {
     method: 'POST',
     headers: {
@@ -128,13 +130,15 @@ function markOneNotificationRead(id, btn) {
     },
   }).then((res) => {
     if (res.ok) {
+      sessionStorage.setItem('pending-toast', JSON.stringify({ message: 'Marked as read', type: 'success' }));
       window.location.reload();
     } else if (res.status === 401) {
       showSessionTimeoutModal();
     } else {
       showToast("Couldn't mark notification as read", 'error');
     }
-  }).catch(() => showToast("Couldn't mark notification as read", 'error'));
+  }).catch(() => showToast("Couldn't mark notification as read", 'error'))
+    .finally(() => { btn.disabled = false; });
 }
 
 function clearOneNotification(id) {

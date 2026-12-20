@@ -998,10 +998,10 @@
                       <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>
                     </span>
                     {% endif %}
-                    <div class="min-w-0 flex-1">
+                    <a href="/api/v1/notifications/{{ n.id }}/open" hx-boost="false" onclick="event.stopPropagation()" class="min-w-0 flex-1 break-words rounded-lg">
                       <p class="text-sm {% if not n.is_read %}font-semibold{% else %}text-base-content/80{% endif %} text-base-content leading-snug">{{ n.message }}</p>
-                      <p class="text-xs text-base-content/40 mt-0.5">{{ n.created_at | format_date }}</p>
-                    </div>
+                      <p class="text-xs text-base-content/70 mt-0.5">{% if n.type == 'overdue' %}<strong class="text-error">Overdue</strong> · {% endif %}{% if not n.is_read %}Unread · {% endif %}{{ n.created_at | format_date }}</p>
+                    </a>
                     {% if not n.is_read %}
                     <span class="w-2.5 h-2.5 rounded-full bg-primary shrink-0"></span>
                     {% endif %}
