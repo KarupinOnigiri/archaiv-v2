@@ -28,6 +28,7 @@ from services.settings_service import (
     get_maintenance_reminder_lead_days,
     is_feature_enabled,
 )
+from services.scan_lookup import scanned_asset
 from utils.logger import log_action
 from utils.uploads import save_asset_image, delete_asset_image, validate_image_upload
 from utils.validators import validate_date_fields, normalize_barcode_id, decimal_scan_hex_suffix, escape_like_wildcards
@@ -2003,25 +2004,7 @@ def adjust_consumable_stock(conn, asset_id, delta, reason, staff_id):
 def get_asset_by_barcode(conn, barcode):
     """Lookup by barcode_id o rfid_id (naay decimal-scan fallback para sa
     ubang RFID readers) - para sa scan-to-open flows."""
-    # Some readers set to type scans as keyboard input only type the decimal
-    # value of an EPC's last 3 bytes, not the full hex ID - the extra
-    # `LIKE` branch below also matches on that, harmlessly a no-op (NULL)
-    # when `barcode` isn't a plausible decimal scan. See
-    # decimal_scan_hex_suffix()'s own docstring for the full reasoning.
-    hex_suffix = decimal_scan_hex_suffix(barcode)
-    asset = conn.execute(
-        """
-        SELECT assets.*, categories.name AS category
-        FROM assets
-        LEFT JOIN categories ON assets.category_id = categories.id
-        WHERE (
-            UPPER(assets.barcode_id) = UPPER(?)
-            OR UPPER(assets.rfid_id) = UPPER(?)
-            OR UPPER(assets.rfid_id) LIKE '%' || ?
-        ) AND assets.deleted_at IS NULL
-        """,
-        (barcode, barcode, hex_suffix),
-    ).fetchone()
+    asset = scanned_asset(conn, barcode, category=True)
 
     if asset is None:
         return None, _no_ctx({"error": "Asset not found"}, 404)

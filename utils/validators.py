@@ -223,9 +223,12 @@ def decimal_scan_hex_suffix(code):
 
     Returns: ang hex suffix (6 letra, uppercase), o None kung dili
     plausible nga decimal scan."""
-    if not code or not code.isdigit():
+    if not code or not code.isdecimal():
         return None
-    value = int(code)
+    digits = code.lstrip("0") or "0"
+    if len(digits) > 8:
+        return None
+    value = int(digits)
     if value > 0xFFFFFF:  # doesn't fit in 3 bytes/24 bits
         return None
     return format(value, "06X")

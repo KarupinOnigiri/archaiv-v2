@@ -21,6 +21,7 @@ from services.loan_service import (
 from services.settings_service import get_checkout_session_stale_minutes, is_feature_enabled
 from services.reservation_service import get_upcoming_reservations_for_asset, fulfill_matching_reservation
 from utils.formatters import full_name
+from services.scan_lookup import scanned_asset
 from utils.logger import log_action
 from utils.validators import validate_date_string, decimal_scan_hex_suffix, escape_like_wildcards
 
@@ -703,21 +704,7 @@ def add_item_to_checkout_session(
     if error:
         return None, error
 
-    # Some readers set to type scans as keyboard input only type the decimal
-    # value of an EPC's last 3 bytes, not the full hex ID - see
-    # decimal_scan_hex_suffix()'s docstring. That extra LIKE branch is a
-    # harmless no-op when asset_code isn't a plausible decimal scan.
-    asset = conn.execute(
-        """
-        SELECT * FROM assets
-        WHERE (
-            UPPER(barcode_id) = UPPER(?)
-            OR UPPER(rfid_id) = UPPER(?)
-            OR UPPER(rfid_id) LIKE '%' || ?
-        ) AND deleted_at IS NULL
-        """,
-        (asset_code, asset_code, decimal_scan_hex_suffix(asset_code)),
-    ).fetchone()
+    asset = scanned_asset(conn, asset_code)
 
     if asset is None:
         return None, (jsonify({"error": "No asset found for that code", "code": "not_found"}), 404)
@@ -1189,21 +1176,7 @@ def _find_open_transaction_for_scan(asset_code, member_barcode, conn, rfid_code=
     ID), gi-cross-check batok sa asset's identifiers, para dili maka-pass
     ang barcode nga gi-peel gikan sa original tool ug gibutang sa substitute
     tool bisan pa nag-match ang barcode. Tan-awa _verify_second_scan()."""
-    # Some readers set to type scans as keyboard input only type the decimal
-    # value of an EPC's last 3 bytes, not the full hex ID - see
-    # decimal_scan_hex_suffix()'s docstring. That extra LIKE branch is a
-    # harmless no-op when asset_code isn't a plausible decimal scan.
-    asset = conn.execute(
-        """
-        SELECT * FROM assets
-        WHERE (
-            UPPER(barcode_id) = UPPER(?)
-            OR UPPER(rfid_id) = UPPER(?)
-            OR UPPER(rfid_id) LIKE '%' || ?
-        ) AND deleted_at IS NULL
-        """,
-        (asset_code, asset_code, decimal_scan_hex_suffix(asset_code)),
-    ).fetchone()
+    asset = scanned_asset(conn, asset_code)
     if asset is None:
         return None, None, None, (jsonify({"error": "No asset found for that code", "code": "not_found"}), 404)
 
