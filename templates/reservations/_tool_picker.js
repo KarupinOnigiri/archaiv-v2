@@ -92,10 +92,11 @@ function renderTools() {
   }
   for (const [id, tool] of tools) {
     const row = document.createElement('li');
-    row.className = 'flex items-center gap-2 min-h-8 border-b border-base-200 text-sm';
+    row.className = 'flex items-center gap-2 border-b border-base-200 text-sm';
     const name = document.createElement('span');
-    name.className = 'flex-1 min-w-0 break-words';
+    name.className = 'flex-1 min-w-0 truncate';
     name.textContent = tool.name + ' · ' + tool.asset_id;
+    name.title = name.textContent;
     const remove = document.createElement('button');
     remove.type = 'button';
     remove.className = 'btn btn-ghost btn-xs';

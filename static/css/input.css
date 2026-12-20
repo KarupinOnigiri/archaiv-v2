@@ -559,15 +559,16 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   width: 8rem;
 }
 
-/* Reserve space for three compact rows, or two on shorter displays. */
+/* Show three complete tools before scrolling, including on short displays. */
 #reserve-selected {
-  height: calc(6rem + 2px);
+  --tool-row-height: 2.25rem;
+  height: calc(3 * var(--tool-row-height) + 2px);
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
 }
 
-@media (max-height: 700px) {
-  #reserve-selected { height: calc(4rem + 2px); }
+#reserve-selected > li:has(button) {
+  height: var(--tool-row-height);
 }
 
 #reserve-notes {
