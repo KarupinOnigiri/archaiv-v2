@@ -262,6 +262,9 @@ def get_reservations_context(conn, args, limit, offset, staff):
     rows = conn.execute(
         f"""
         SELECT reservations.*,
+               CASE WHEN reservations.end_at < datetime('now', 'localtime') THEN 'Expired'
+                    WHEN reservations.start_at > datetime('now', 'localtime') THEN 'Upcoming'
+                    ELSE 'Active' END AS window_label,
                assets.asset_id AS asset_code, assets.name AS asset_name,
                members.first_name, members.last_name, members.middle_name, members.suffix,
                booked_by.username AS staff_username,
@@ -298,6 +301,9 @@ def get_reservation_details(conn, reservation_id, staff):
     row = conn.execute(
         """
         SELECT reservations.*,
+               CASE WHEN reservations.end_at < datetime('now', 'localtime') THEN 'Expired'
+                    WHEN reservations.start_at > datetime('now', 'localtime') THEN 'Upcoming'
+                    ELSE 'Active' END AS window_label,
                assets.asset_id AS asset_code, assets.name AS asset_name,
                members.first_name, members.last_name, members.middle_name, members.suffix,
                members.barcode_id AS member_barcode,

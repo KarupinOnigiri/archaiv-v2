@@ -14,7 +14,7 @@
         <p class="text-xs text-base-content/40">{{ r.asset_code }}</p>
       </div>
       {% if r.status == "scheduled" %}
-      <span class="px-2.5 py-1 rounded-full bg-info/10 text-info text-xs font-medium shrink-0">Scheduled</span>
+      <span class="record-table-status record-table-status-{{ 'success' if r.window_label == 'Active' else 'warning' if r.window_label == 'Expired' else 'info' }}">{{ r.window_label }}</span>
       {% elif r.status == "fulfilled" %}
       <span class="px-2.5 py-1 rounded-full bg-success/10 text-success text-xs font-medium shrink-0">Fulfilled</span>
       {% elif r.status == "cancelled" %}
@@ -46,12 +46,12 @@
       </div>
       {% if r.group_id %}
       <div class="border-t border-base-300 pt-3">
-        <h4 class="font-semibold mb-2">Group #{{ r.group_id }} · {{ r.group_items|length }} tools</h4>
+        <h4 class="font-semibold mb-2">Group #{{ r.group_id }} · {{ r.group_items|length }} tools · {{ r.group_items|selectattr('status','equalto','fulfilled')|list|length }} checked out</h4>
         <ul class="max-h-40 overflow-y-auto">
           {% for item in r.group_items %}
           <li class="flex items-center justify-between gap-2 py-1">
             <span>{{ item.name }} · {{ item.asset_id }}</span>
-            <span class="record-table-status">{{ item.status|capitalize }}</span>
+            <span class="record-table-status">{{ r.window_label if item.status == 'scheduled' else item.status|capitalize }}</span>
           </li>
           {% endfor %}
         </ul>
@@ -80,6 +80,10 @@
     <p id="reservation-details-error" class="text-error text-sm mb-2 min-h-5"></p>
 
     <div class="modal-action">
+      {% if feature_flags.transactions and r.status == 'scheduled' and r.window_label == 'Active' and r.member_barcode %}
+      <button type="button" class="btn btn-primary btn-sm" data-member="{{ r.member_barcode }}"
+              onclick="openReservedCheckout(this)">Start checkout</button>
+      {% endif %}
       {% if r.status == "scheduled" and (staff.role in ["admin", "in_charge"] or r.staff_id == staff.id) %}
       <button type="button" id="reservation-details-cancel-btn" class="btn btn-error btn-outline btn-sm"
               onclick="cancelReservationFromDetails({{ r.id }}, this)">
@@ -95,6 +99,26 @@
 // Self-contained (not relying on reservations/_table.html's own
 // cancelReservationRow being loaded) - this modal can be opened from
 // anywhere the table row link lives, and should work standalone.
+// Prefill only. Staff still verify the member and scan each physical tool.
+async function openReservedCheckout(button) {
+  if (button.disabled || !Checkout.countOk()) return;
+  button.disabled = true;
+  const id = generateClientId();
+  try {
+    await htmx.ajax('GET', '/api/v1/checkout-sessions/start-form?client_id=' + encodeURIComponent(id),
+      {target: '#checkout-modal-container', swap: 'beforeend'});
+    const input = document.getElementById('checkout-modal-' + id)?.querySelector('[data-role="member-barcode-input"]');
+    if (!input || !button.isConnected) return;
+    input.value = button.dataset.member;
+    button.closest('.modal').remove();
+    input.focus();
+  } catch {
+    if (button.isConnected) document.getElementById('reservation-details-error').textContent = 'Could not open checkout. Try again.';
+  } finally {
+    button.disabled = false;
+  }
+}
+
 async function cancelReservationFromDetails(id, btn) {
   if (!await confirmReservationCancel() || !btn.isConnected) return;
   btn.disabled = true;

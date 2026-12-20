@@ -30,8 +30,8 @@
       <td role="cell" data-label="Booked by" class="py-2 text-sm text-base-content/70">@{{ r.staff_username }}</td>
       <td role="cell" data-label="Status" class="py-2">
         {% if r.status == "scheduled" %}
-        <span class="record-table-status record-table-status-info">Scheduled</span>
-        {% elif r.status == "fulfilled" %}
+        <span class="record-table-status record-table-status-{{ 'success' if r.window_label == 'Active' else 'warning' if r.window_label == 'Expired' else 'info' }}">{{ r.window_label }}</span>
+      {% elif r.status == "fulfilled" %}
         <span class="record-table-status record-table-status-success">Fulfilled</span>
         {% elif r.status == "cancelled" %}
         <span class="record-table-status">Cancelled</span>

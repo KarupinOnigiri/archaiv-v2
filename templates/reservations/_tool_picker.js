@@ -36,7 +36,12 @@ function updateSubmit() {
 
 function showAvailability(conflicts) {
   ready = conflicts.length === 0;
-  error.textContent = ready ? '' : 'Remove conflicting tools or change the time window.';
+  const blocked = [...tools].filter(([id]) => conflicts.includes(id)).map(([, tool]) => tool);
+  count.textContent = tools.size - blocked.length + ' of ' + tools.size + ' available';
+  error.textContent = ready ? '' : 'Conflict with ' +
+    blocked.slice(0, 2).map(tool => tool.name + ' (' + tool.asset_id + ')').join(', ') +
+    (blocked.length > 2 ? ' and ' + (blocked.length - 2) + ' more' : '') + '. Change dates or remove these tools.';
+  if (blocked.length) blocked[0].badge.closest('li').scrollIntoView({block: 'nearest'});
   for (const [id, tool] of tools) {
     const conflict = conflicts.includes(id);
     tool.badge.textContent = conflict ? 'Conflict' : 'Available';
@@ -48,6 +53,7 @@ function showAvailability(conflicts) {
 
 function checkWindow() {
   const version = ++revision;
+  count.textContent = tools.size + (tools.size === 1 ? ' tool selected' : ' tools selected');
   clearTimeout(checkTimer);
   ready = false;
   updateSubmit();
@@ -83,7 +89,6 @@ function checkWindow() {
 
 function renderTools() {
   selected.replaceChildren();
-  count.textContent = tools.size + (tools.size === 1 ? ' tool selected' : ' tools selected');
   if (!tools.size) {
     const empty = document.createElement('li');
     empty.className = 'flex h-full items-center justify-center text-sm table-secondary';
