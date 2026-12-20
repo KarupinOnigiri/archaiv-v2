@@ -84,9 +84,15 @@ function checkWindow() {
 function renderTools() {
   selected.replaceChildren();
   count.textContent = tools.size + (tools.size === 1 ? ' tool selected' : ' tools selected');
+  if (!tools.size) {
+    const empty = document.createElement('li');
+    empty.className = 'flex h-full items-center justify-center text-sm table-secondary';
+    empty.textContent = 'Scan or browse to add tools here.';
+    selected.append(empty);
+  }
   for (const [id, tool] of tools) {
     const row = document.createElement('li');
-    row.className = 'flex items-center gap-2 py-2 border-b border-base-200 text-sm';
+    row.className = 'flex items-center gap-2 min-h-8 border-b border-base-200 text-sm';
     const name = document.createElement('span');
     name.className = 'flex-1 min-w-0 break-words';
     name.textContent = tool.name + ' · ' + tool.asset_id;

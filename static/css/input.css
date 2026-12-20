@@ -559,6 +559,24 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   width: 8rem;
 }
 
+/* Reserve space for three compact rows, or two on shorter displays. */
+#reserve-selected {
+  height: calc(6rem + 2px);
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+@media (max-height: 700px) {
+  #reserve-selected { height: calc(4rem + 2px); }
+}
+
+#reserve-notes {
+  min-height: 2.5rem;
+  height: 2.5rem;
+  max-height: 8rem;
+  overflow-y: auto;
+}
+
 /* Keep shared controls still when Status swaps with the wider date range. */
 #archived-toggle-label {
   position: relative;
