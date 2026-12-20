@@ -1200,4 +1200,5 @@ def test_live_requires_recent_authenticated_reader(as_admin, conn, monkeypatch):
         assert client.get(endpoint).headers[ttl] == "0"
         client.get(endpoint, headers=headers)
         headers["X-RFID-Reader-Connected"] = "0"
+        assert client.get(endpoint, headers=headers).headers["X-RFID-Reader-State"] == "disconnected"
         assert client.get(endpoint, headers=headers).headers[ttl] == "0"

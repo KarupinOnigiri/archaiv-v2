@@ -17,7 +17,7 @@
         {% endif %}
       </p>
       <p class="monitoring-alarm-meta">
-        Detected <time datetime="{{ event.detected_at | replace(' ', 'T') }}">{{ event.detected_at | format_date }}</time> at the monitored exit.
+        {{ "Unknown tag" if event.classification == "unknown_tag" else "Unauthorized" }} · Detected <time datetime="{{ event.detected_at | replace(' ', 'T') }}">{{ event.detected_at | format_date }}</time> at the monitored exit.
       </p>
       {% endif %}
     </div>

@@ -61,6 +61,9 @@ _READER_TIMEOUT = 10
 def _reader_status(response):
     deadline = current_app.extensions.get("rfid_reader_deadline", 0)
     remaining = max(0, int((deadline - time.monotonic()) * 1000))
+    # A negative deadline is a recent explicit disconnect, distinct from silence.
+    if deadline < 0 and -deadline > time.monotonic():
+        response.headers["X-RFID-Reader-State"] = "disconnected"
     response.headers["X-RFID-Reader-TTL"] = str(remaining)
     response.cache_control.no_store = True
     return response
@@ -226,7 +229,7 @@ def view_alarm_status():
     connected = request.headers.get("X-RFID-Reader-Connected")
     if connected in ("0", "1") and _listener_key_error() is None:
         current_app.extensions["rfid_reader_deadline"] = (
-            time.monotonic() + _READER_TIMEOUT if connected == "1" else 0
+            (time.monotonic() + _READER_TIMEOUT) * (1 if connected == "1" else -1)
         )
 
     if not status["active"]:

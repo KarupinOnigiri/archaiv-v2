@@ -7,7 +7,7 @@
         <h3 class="font-bold text-lg">
           {% if event.asset_name %}{{ event.asset_name }}{% else %}Unregistered tag{% endif %}
         </h3>
-        <p class="text-xs font-mono text-base-content/50">{{ event.rfid_tag_scanned }}</p>
+        <p class="text-xs font-mono break-all text-base-content/70">{{ event.rfid_tag_scanned }}</p>
       </div>
       {% if event.classification == "authorized" %}
       <span class="record-table-status shrink-0 record-table-status-success">Authorized</span>
@@ -21,32 +21,27 @@
     </div>
 
     <dl class="space-y-3 text-sm">
-      <div class="flex justify-between gap-3">
-        <dt class="text-base-content/50">Detected at</dt>
-        <dd class="text-right">{{ event.detected_at | format_date }}</dd>
-      </div>
-
       {% if event.asset_name %}
       <div class="flex justify-between gap-3">
-        <dt class="text-base-content/50">Asset ID</dt>
+        <dt class="text-base-content/70">Asset ID</dt>
         <dd class="text-right font-mono">{{ event.asset_code }}</dd>
       </div>
       <div class="flex justify-between gap-3">
-        <dt class="text-base-content/50">Barcode</dt>
+        <dt class="text-base-content/70">Barcode</dt>
         <dd class="text-right font-mono">{{ event.asset_barcode or "-" }}</dd>
       </div>
       <div class="flex justify-between gap-3">
-        <dt class="text-base-content/50">Category</dt>
+        <dt class="text-base-content/70">Category</dt>
         <dd class="text-right">{{ event.category_name or "-" }}</dd>
       </div>
       <div class="flex justify-between gap-3">
-        <dt class="text-base-content/50">Asset status</dt>
+        <dt class="text-base-content/70">Asset status</dt>
         <dd class="text-right">{{ event.asset_status | humanize if event.asset_status else "-" }}</dd>
       </div>
       {% endif %}
 
       <div class="flex justify-between gap-3">
-        <dt class="text-base-content/50">Borrower</dt>
+        <dt class="text-base-content/70">Borrower</dt>
         <dd class="text-right">
           {% if member_name %}
           {{ member_name }}
@@ -57,31 +52,20 @@
         </dd>
       </div>
 
-      <div class="border-t border-base-300 pt-3 mt-3 space-y-3">
-        <div class="flex justify-between gap-3">
-          <dt class="text-base-content/50">Alarm</dt>
-          <dd class="text-right">
-            {% if not event.alarm_activated %}
-            <span class="text-base-content/40">Not raised</span>
-            {% elif event.alarm_deactivated_at %}
-            Cleared
-            {% else %}
-            <span class="text-error font-medium">Active</span>
-            {% endif %}
-          </dd>
-        </div>
-        {% if event.alarm_activated and event.alarm_deactivated_at %}
-        <div class="flex justify-between gap-3">
-          <dt class="text-base-content/50">Cleared at</dt>
-          <dd class="text-right">{{ event.alarm_deactivated_at | format_date }}</dd>
-        </div>
-        {% if event.deactivated_by_username %}
-        <div class="flex justify-between gap-3">
-          <dt class="text-base-content/50">Cleared by</dt>
-          <dd class="text-right">@{{ event.deactivated_by_username }}</dd>
-        </div>
-        {% endif %}
-        {% endif %}
+      <div class="border-t border-base-300 pt-3">
+        <dt class="font-semibold mb-2">Event timeline</dt>
+        <dd class="border-l-2 border-base-300 pl-3 space-y-2 tabular-nums">
+          <p>Detected at <strong>{{ event.detected_at | format_date }}</strong></p>
+          {% if not event.alarm_activated %}
+          <p>Alarm · Not raised</p>
+          {% elif event.alarm_deactivated_at %}
+          <p class="font-semibold">Alarm raised</p>
+          <p>Cleared at <strong>{{ event.alarm_deactivated_at | format_date }}</strong></p>
+          <p>Cleared by {% if event.deactivated_by_username %}@{{ event.deactivated_by_username }}{% else %}unknown staff member{% endif %}</p>
+          {% else %}
+          <p class="text-error font-semibold">Alarm active · Awaiting clearance</p>
+          {% endif %}
+        </dd>
       </div>
     </dl>
 

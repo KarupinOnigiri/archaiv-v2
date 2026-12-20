@@ -21,7 +21,7 @@
 
   <div id="alarm-banner"
        hx-get="/api/v1/monitoring/alarm-banner"
-       hx-trigger="load, every 3s"
+       hx-trigger="load, every 3s [!document.hidden]" hx-sync="this:drop"
        hx-swap="innerHTML">
   </div>
 
@@ -160,6 +160,7 @@
     <div class="flex flex-wrap justify-between items-start gap-x-4">
       {{ result_count('monitoring-table-container') }}
       <div class="mb-2 text-xs text-base-content/70 tabular-nums">
+        <span id="reader-state" class="font-medium mr-2" role="status">Checking reader…</span>
         <span id="monitoring-refresh-time" hidden></span>
         <span id="monitoring-refresh-error" class="hidden ml-2 text-warning font-medium" role="status">Refresh failed. Showing the last available log.</span>
       </div>
@@ -171,6 +172,7 @@
          hx-swap="innerHTML"
          hx-include="#monitoring-search, #monitoring-classification-filter, #monitoring-since-filter, #monitoring-until-filter"
          hx-vals='{"limit": {{ limit }}, "offset": {{ offset }}, "sort_by": "{{ sort_by }}", "sort_dir": "{{ sort_dir }}" }'>
+      <p class="py-6 text-center text-sm text-base-content/70" role="status">Loading detections…</p>
     </div>
   </div>
 
@@ -589,12 +591,28 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
   const error = document.getElementById('monitoring-refresh-error');
   const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 
-  let timeExpiry;
+  const reader = document.getElementById('reader-state');
+  let timeExpiry, stateExpiry, lastTable;
+  function showReader(text) {
+    if (reader.textContent !== text) reader.textContent = text;
+  }
+  container.addEventListener('htmx:beforeSwap', function (e) {
+    if (e.detail.target !== container || !e.detail.shouldSwap || e.detail.xhr.status !== 200) return;
+    const markup = e.detail.serverResponse;
+    if (tableBusy && markup === lastTable) e.detail.shouldSwap = false;
+    lastTable = markup;
+  });
+
   function updateRefreshStatus(e) {
     if (e.detail.target !== container) return;
     error.classList.toggle('hidden', e.detail.successful);
     clearTimeout(timeExpiry);
     time.hidden = !setReaderFreshness(e.detail.successful && e.detail.xhr.getResponseHeader('X-RFID-Reader-TTL'));
+    clearTimeout(stateExpiry);
+    const disconnected = e.detail.successful && e.detail.xhr.getResponseHeader('X-RFID-Reader-State') === 'disconnected';
+    showReader(!time.hidden ? 'Reader connected' : disconnected ? 'Reader disconnected' : 'Reader unavailable');
+    const ttl = Number(e.detail.xhr?.getResponseHeader('X-RFID-Reader-TTL'));
+    stateExpiry = setTimeout(() => showReader('Reader unavailable'), ttl || 10000);
     if (!time.hidden) {
       timeExpiry = setTimeout(() => { time.hidden = true; }, 3000);
       time.textContent = 'Last updated ' + clock.format(new Date());
@@ -649,7 +667,7 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
     await refreshMonitoringTableOnly(true);
     if (left || top) container.querySelector('.monitoring-table-scroll')?.scrollTo(left, top);
   }
-  catch { setReaderFreshness(0); error.classList.remove('hidden'); }
+  catch { showReader('Reader unavailable'); setReaderFreshness(0); error.classList.remove('hidden'); }
   finally { tableBusy = false; }
 }, 1000);
 
@@ -663,7 +681,9 @@ function updateCounts(event) {
   document.body.addEventListener('monitoringCounts', updateCounts);
   document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
     if (!e.detail.elt.contains(view)) return;
+    document.body.removeEventListener('monitoring-refreshed', syncMonitoringFilterUi);
     clearInterval(tableTimer);
+    clearTimeout(stateExpiry);
     clearTimeout(timeExpiry);
     document.body.removeEventListener('monitoringCounts', updateCounts);
     document.body.removeEventListener('htmx:afterRequest', updateRefreshStatus);
