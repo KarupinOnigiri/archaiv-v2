@@ -698,6 +698,28 @@ function resetPasswordToggleField(fieldId) {
   if (btn) btn.classList.add('hidden');
 }
 
+function bindCredentialHint(firstId, confirmId, valid) {
+  const first = document.getElementById(firstId);
+  const confirm = document.getElementById(confirmId);
+  const hint = document.getElementById(firstId + '-hint');
+  if (!first || !confirm || !hint) return;
+  const rule = hint.textContent;
+  function update() {
+    const ready = valid(first.value);
+    const mismatch = confirm.value && first.value !== confirm.value;
+    hint.textContent = (ready ? '✓ ' : '') + rule +
+      (confirm.value ? (mismatch ? ' · Values do not match' : ' · Values match') : '');
+    hint.classList.toggle('text-error', Boolean(mismatch));
+  }
+  for (const field of [first, confirm]) {
+    field.setAttribute('aria-describedby', hint.id);
+    field.addEventListener('input', update);
+  }
+  first.form.addEventListener('reset', () => queueMicrotask(update));
+}
+bindCredentialHint('cp-new', 'cp-confirm', value => Array.from(value).length >= 8);
+bindCredentialHint('bp-new-pin', 'bp-confirm-pin', value => /^\d{6}$/.test(value));
+
 function resetChangePasswordForm() {
   const form = document.getElementById('change-password-form');
   if (form) form.reset();
@@ -988,6 +1010,8 @@ function renderAvatars(url) {
 
   const removeBtn = document.getElementById('profile-photo-remove-btn');
   if (removeBtn) removeBtn.classList.toggle('hidden', !url);
+  const photo = document.getElementById('profile-photo-btn');
+  if (photo) photo.textContent = url ? 'Replace photo' : 'Add photo';
 }
 
 // Opens any image at full size in the one shared lightbox (defined once in
@@ -1298,6 +1322,7 @@ async function uploadProfilePhoto(blob, input) {
 }
 
 async function removeProfilePhoto() {
+  if (!await confirmRemoval('Remove profile photo?', 'Your initial will appear in place of the photo.', 'Remove photo')) return;
   const removeBtn = document.getElementById('profile-photo-remove-btn');
   removeBtn.disabled = true;
 
@@ -1517,7 +1542,7 @@ async function saveAccountPreference(input, field, value) {
       input.defaultValue = value;
       window.APP_CONFIG.toastDurationMs = value * 1000;
     }
-    status.textContent = 'Saved';
+    status.textContent = toggle ? (value ? 'Enabled · Saved' : 'Disabled · Saved') : 'Saved';
   } catch {
     apply(previous);
     status.textContent = 'Couldn’t save this change.';
