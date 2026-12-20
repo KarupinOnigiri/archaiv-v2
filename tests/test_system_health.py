@@ -40,3 +40,23 @@ def test_linux_metrics(conn, monkeypatch, tmp_path):
     assert rows["Ethernet link"] == "eth0 · up"
     assert rows["Uptime"] == "1d 1h 1m"
     assert rows["Memory"].startswith("2.00 GiB used")
+
+
+def test_low_storage_warning_and_wal_size(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    usage = SimpleNamespace(total=100 * health.GIB, free=2 * health.GIB, used=98 * health.GIB)
+    monkeypatch.setattr(health.shutil, "disk_usage", lambda path: usage)
+    monkeypatch.setattr(health.database, "DB_PATH", str(tmp_path / "synthetic.db"))
+    assert health.storage().startswith("Low space")
+    assert health.wal_size() == "0.00 MiB"
+    (tmp_path / "synthetic.db-wal").write_bytes(bytes(1048576))
+    assert health.wal_size() == "1.00 MiB"
+
+
+def test_online_staff_poll_does_not_extend_session(as_admin, conn):
+    client, *_ = as_admin
+    conn.execute("UPDATE sessions SET last_active_at=datetime('now','localtime','-1 minute')")
+    conn.commit()
+    before = conn.execute("SELECT last_active_at FROM sessions").fetchone()[0]
+    assert client.get("/api/v1/staff/online").status_code == 200
+    assert conn.execute("SELECT last_active_at FROM sessions").fetchone()[0] == before

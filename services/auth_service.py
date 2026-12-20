@@ -63,11 +63,16 @@ def require_session(conn):
 
     # Background refresh must still pass all checks above, but is not user activity.
     if request.method == "GET" and (
-        request.endpoint in {"monitoring.view_alarm_status", "monitoring.view_alarm_banner",
+        request.endpoint in {"staff.view_online_staff", "monitoring.view_alarm_status", "monitoring.view_alarm_banner",
                              "monitoring.view_monitoring_stat_counts", "staff.system_health", "staff.backup_job_status"}
         or (request.endpoint == "monitoring.view_monitoring_table"
             and request.headers.get("X-Monitoring-Poll") == "1")
     ):
+        return staff, None
+
+    # SQLite stores whole seconds. Parallel fragments within the same
+    # second cannot advance the recorded time, so avoid taking a write lock.
+    if last_active_at == now.replace(microsecond=0):
         return staff, None
 
     conn.execute(

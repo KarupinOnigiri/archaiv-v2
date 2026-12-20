@@ -381,7 +381,7 @@
       </div>
       <div id="dash-online-staff" class="flex-1 min-h-0 overflow-y-auto space-y-0.5"
            hx-get="/api/v1/staff/online"
-           hx-trigger="load, every 30s"
+           hx-trigger="load, every 30s [!document.hidden]"
            hx-swap="innerHTML">
         <div class="h-full flex items-center justify-center">
           <span class="loading loading-spinner loading-sm text-primary"></span>

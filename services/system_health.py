@@ -44,7 +44,18 @@ def ethernet():
 
 def storage():
     usage = shutil.disk_usage(Path(database.DB_PATH).parent)
-    return f"{usage.used / GIB:.1f} GiB used · {usage.free / GIB:.1f} GiB free"
+    text = f"{usage.used / GIB:.1f} GiB used · {usage.free / GIB:.1f} GiB free"
+    if usage.free < max(GIB, usage.total // 20):
+        return "Low space · " + text
+    return text
+
+
+def wal_size():
+    try:
+        size = Path(str(database.DB_PATH) + "-wal").stat().st_size
+    except FileNotFoundError:
+        size = 0
+    return f"{size / 1048576:.2f} MiB"
 
 
 def temperature():
@@ -63,6 +74,7 @@ def snapshot(deadline):
     for label, measure in (
         ("CPU usage", cpu), ("CPU temperature", temperature), ("Memory", memory),
         ("Database volume", storage), ("Uptime", uptime), ("Ethernet link", ethernet),
+        ("Write-ahead log", wal_size),
         ("Database file", lambda: f"{Path(database.DB_PATH).stat().st_size / 1048576:.2f} MiB"),
     ):
         try:
