@@ -1880,3 +1880,17 @@ def run_archive_purge_now():
     if error_msg:
         return jsonify({"error": error_msg}), 400
     return jsonify(result)
+
+
+@staff_bp.route("/system-health")
+@roles_required("admin")
+@limiter.limit("12 per minute")
+def system_health():
+    from datetime import datetime
+    from flask import current_app
+    from services.system_health import snapshot
+
+    readings = snapshot(current_app.extensions.get("rfid_reader_deadline", 0))
+    response = make_response(render_template("staff/_health.html", readings=readings, checked=datetime.now()))
+    response.cache_control.no_store = True
+    return response

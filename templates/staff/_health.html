@@ -1,0 +1,10 @@
+<p class="text-xs text-base-content/70 mb-3">Sampled {{ checked.strftime("%b %d, %Y · %I:%M:%S %p") }} · Server time</p>
+<dl class="divide-y divide-base-200 text-sm">
+  {% for label, value in readings.items() %}
+  <div class="flex justify-between gap-3 py-2">
+    <dt class="text-base-content/70">{{ label }}</dt>
+    <dd class="text-right font-medium tabular-nums break-words">{{ value }}</dd>
+  </div>
+  {% endfor %}
+</dl>
+<p class="text-xs text-base-content/70 mt-3">Storage refers to the drive containing the database. Ethernet shows the local link. Unavailable readings could not be verified.</p>

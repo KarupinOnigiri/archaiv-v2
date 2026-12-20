@@ -277,8 +277,15 @@
   <!-- Data & Maintenance - admin-only, same reasoning as Security & Access
        above: infrastructure controls, not day-to-day policy. -->
   <section id="system-cat-data" class="system-category" data-category-name="data &amp; maintenance">
-    {{ category_header('bg-base-content', 'DATA & MAINTENANCE', 4, 'system-cat-data-grid') }}
+    {{ category_header('bg-base-content', 'DATA & MAINTENANCE', 5, 'system-cat-data-grid') }}
     <div id="system-cat-data-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+      <button type="button" class="system-card bg-base-100 rounded-xl border border-base-300 p-5 text-left hover:shadow-md"
+              id="system-health-button" data-card-text="system health cpu memory storage temperature uptime ethernet network rfid backup"
+              onclick="document.getElementById('health-dialog').showModal(); htmx.trigger(document.getElementById('health-readings'), 'sample')">
+        <span class="block font-semibold">System Health</span>
+        <span class="block mt-2 text-sm text-base-content/70">Check server load, storage, Ethernet and the RFID reader.</span>
+        <span class="block mt-4 text-sm text-primary font-semibold">View readings →</span>
+      </button>
       <!-- Feature Access - a master per-tab kill switch (nav link, routes,
            dashboard widgets all hidden - see auth_service.py's
            feature_required). Notifications/Feedback/Staff/Activity
@@ -360,6 +367,23 @@
 
 </div>
 
+{% if staff.role == "admin" %}
+<dialog id="health-dialog" class="modal" aria-labelledby="health-title">
+  <div class="modal-box">
+    <h3 id="health-title" class="font-bold text-lg">System Health</h3>
+    <div id="health-readings" hx-get="/api/v1/system-health" hx-sync="this:drop"
+         hx-trigger="sample, every 30s [!document.hidden && document.getElementById('health-dialog').open]"
+         hx-indicator="#health-loading" hx-on::before-request="document.getElementById('health-error').hidden=true"
+         hx-on::after-request="document.getElementById('health-error').hidden=event.detail.successful"></div>
+    <p id="health-error" role="alert" class="text-error text-sm" hidden>Refresh failed. Earlier readings may be stale.</p>
+    <form method="dialog" class="modal-action">
+      <span id="health-loading" class="htmx-indicator loading loading-spinner loading-sm"></span>
+      <button type="button" class="btn btn-sm btn-outline" onclick="htmx.trigger(document.getElementById('health-readings'), 'sample')">Refresh</button>
+      <button class="btn btn-sm">Close</button>
+    </form>
+  </div>
+</dialog>
+{% endif %}
 <div id="modal-container"></div>
 <script>
 // # # # Live search - mirrors base.html's Keyboard Shortcuts filterShortcuts,
