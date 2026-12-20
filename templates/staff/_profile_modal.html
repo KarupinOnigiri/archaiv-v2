@@ -152,6 +152,16 @@
                 {% endif %}
               </span>
             </div>
+            <details class="text-sm">
+              <summary class="cursor-pointer font-medium">Role permissions</summary>
+              <p class="table-secondary text-xs mt-1">
+                {% if staff_member.role == 'admin' %}Manages staff accounts, system settings and inventory.
+                {% elif staff_member.role == 'in_charge' %}Manages inventory and members. Can review team reservations.
+                {% else %}Handles checkouts and returns. Can review their own reservations.
+                {% endif %}
+                Access depends on enabled features and account status.
+              </p>
+            </details>
             <!-- Same usage logic as the table's USAGE badge, spelled out in full sentences.
                  Hidden for admin/in_charge and a windowless tool_keeper since Assigned
                  above already covers those cases. -->

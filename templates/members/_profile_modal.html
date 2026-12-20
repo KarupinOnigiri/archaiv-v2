@@ -90,7 +90,7 @@
         {% if member.is_restricted %}
         <div class="bg-warning/10 rounded-lg p-3 mb-4 border border-warning/20 shrink-0">
           <p class="text-xs font-semibold text-warning tracking-wide mb-1">CURRENTLY RESTRICTED</p>
-          <p class="text-sm text-base-content/70">{{ member.restriction_reason }}</p>
+          <p class="text-sm text-base-content/70">New loans are blocked. Existing loans can still be returned. {{ member.restriction_reason or '' }}</p>
           {% if pending_unrestriction_request %}
           <div class="flex items-center justify-between gap-3 mt-2 pt-2 border-t border-warning/20">
             <p class="text-xs text-warning/80">
@@ -143,6 +143,7 @@
                only show their 3 most recent entries (sliced client-side);
                the link opens a paginated modal stacked on top instead of navigating away. -->
           <div id="profile-history-panel-wrap" class="mt-4 flex-1 flex flex-col min-h-0">
+            <p id="member-loan-summary" class="text-sm font-medium mb-2" role="status"></p>
             <div id="profile-history-panel" class="flex-1 overflow-y-auto min-h-[6rem] pr-1 -mr-1">
               <div class="flex justify-center py-8">
                 <span class="loading loading-spinner loading-sm text-primary"></span>
@@ -317,9 +318,20 @@
   }
 
   fetch(`/api/v1/members/${memberId}/transactions?limit=3`)
-    .then(function (res) { return res.json(); })
+    .then(function (res) {
+      if (!res.ok) throw new Error('History unavailable');
+      return res.json();
+    })
     .then(function (data) {
       const results = data.results || [];
+      const summary = historyPanelWrap.querySelector('#member-loan-summary');
+      summary.textContent = data.outstanding + ' on loan · ' + data.total_count + ' transactions';
+      if (data.overdue) {
+        const badge = document.createElement('span');
+        badge.className = 'record-table-status record-table-status-error';
+        badge.textContent = data.overdue + ' overdue';
+        summary.append(' ', badge);
+      }
       if (results.length === 0) {
         historyPanel.innerHTML = '<p class="text-center py-8 text-sm text-base-content/40">No borrow history yet.</p>';
         return;
@@ -332,7 +344,7 @@
               <div class="text-xs text-base-content/40">${escapeHtml(tx.asset_code)}</div>
             </td>
             <td class="py-2 text-xs text-base-content/60">${escapeHtml(formatDateTime12h(tx.time_out))}</td>
-            <td class="py-2 text-xs text-base-content/60">${tx.time_in ? escapeHtml(formatDateTime12h(tx.time_in)) : '-'}</td>
+            <td class="py-2 text-xs text-base-content/60">${tx.time_in ? escapeHtml(formatDateTime12h(tx.time_in)) : tx.due_date ? 'Due ' + escapeHtml(formatDateTime12h(tx.due_date)) : '-'}</td>
             <td class="py-2">${txStatusBadge(tx.status)}</td>
           </tr>`;
       }).join('');
@@ -342,7 +354,7 @@
             <tr class="text-xs text-base-content/50">
               <th class="font-semibold">Item</th>
               <th class="font-semibold">Out</th>
-              <th class="font-semibold">In</th>
+              <th class="font-semibold">In / Due</th>
               <th class="font-semibold">Status</th>
             </tr>
           </thead>
@@ -359,7 +371,10 @@
   const PROFILE_TEASER_LIMIT = 3;
 
   fetch(`/api/v1/members/${memberId}/restriction-history`)
-    .then(function (res) { return res.json(); })
+    .then(function (res) {
+      if (!res.ok) throw new Error('History unavailable');
+      return res.json();
+    })
     .then(function (data) {
       const allEvents = data.restriction_events || [];
       const allRequests = data.unrestriction_requests || [];

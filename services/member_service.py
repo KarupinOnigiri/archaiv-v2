@@ -959,9 +959,13 @@ def get_member_transactions(conn, member_id, limit, offset, status_filter):
     elif status_filter == "returned":
         where_clause += " AND transactions.status = 'returned'"
 
-    total_count = conn.execute(
-        f"SELECT COUNT(*) AS cnt FROM transactions {where_clause}", params
-    ).fetchone()["cnt"]
+    summary = conn.execute(f"""
+        SELECT COUNT(*) AS total,
+               COUNT(CASE WHEN status = 'borrowed' THEN 1 END) AS outstanding,
+               COUNT(CASE WHEN status = 'borrowed' AND due_date < datetime('now','localtime') THEN 1 END) AS overdue
+        FROM transactions {where_clause}
+    """, params).fetchone()
+    total_count = summary["total"]
 
     transactions = conn.execute(
         f"""
@@ -979,6 +983,8 @@ def get_member_transactions(conn, member_id, limit, offset, status_filter):
         "total_count": total_count,
         "limit": limit,
         "offset": offset,
+        "outstanding": summary["outstanding"],
+        "overdue": summary["overdue"],
         "results": [dict(row) for row in transactions],
     }, None
 
