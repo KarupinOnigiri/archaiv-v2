@@ -88,8 +88,9 @@
 <!-- Screenshot lightbox - one shared element (see openFeedbackImageLightbox below),
      simpler than a per-thumbnail lightbox needing its own z-index/backdrop. -->
 <dialog id="feedback-image-lightbox" class="modal">
-  <div class="modal-box max-w-3xl p-0 overflow-hidden bg-transparent shadow-none relative">
-    <img id="feedback-image-lightbox-img" src="" alt="Feedback screenshot" class="w-full h-auto rounded-2xl">
+  <div class="modal-box max-w-3xl p-0 overflow-auto bg-transparent shadow-none relative">
+    <button class="btn btn-sm absolute top-3 left-3" id="feedback-zoom" aria-pressed="false" onclick="zoomFeedbackImage(this.getAttribute('aria-pressed') !== 'true')">Zoom in</button>
+    <img id="feedback-image-lightbox-img" alt="Feedback screenshot" class="w-full h-auto rounded-2xl">
     <!-- Own dark backdrop, same reasoning as base.html's photo-lightbox-modal
          (transparent modal-box, image content, needs its own contrast). -->
     <form method="dialog" class="absolute top-3 right-3">
@@ -111,11 +112,12 @@
       <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
               onclick="document.getElementById('feedback-resolve-dialog').close()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
     </div>
-    <p class="text-sm text-base-content/50 mb-3">Let the reporter know what happened - e.g. "Fixed", "Testing this now", "Not applicable".</p>
-    <textarea id="feedback-resolve-reply" class="textarea textarea-bordered w-full" rows="3" placeholder="Your reply..."></textarea>
+    <blockquote id="feedback-original" class="bg-base-200 rounded-lg p-3 text-sm break-words overflow-y-auto mb-3" style="max-height:22vh"></blockquote>
+    <label for="feedback-resolve-reply" class="text-sm font-medium">Reply to the reporter</label>
+    <textarea id="feedback-resolve-reply" required oninput="document.getElementById('send-resolution').disabled=!this.value.trim()" class="textarea textarea-bordered w-full" rows="3" placeholder="Your reply..."></textarea>
     <div class="modal-action">
       <button type="button" class="btn btn-outline" onclick="document.getElementById('feedback-resolve-dialog').close()">Cancel</button>
-      <button type="button" class="btn btn-primary" onclick="submitFeedbackResolve()">Mark resolved</button>
+      <button type="button" class="btn btn-primary" id="send-resolution" disabled onclick="submitFeedbackResolve()">Mark resolved</button>
     </div>
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
@@ -127,7 +129,17 @@
 </style>
 
 <script>
+function zoomFeedbackImage(zoom) {
+  const image = document.getElementById('feedback-image-lightbox-img');
+  image.style.width = zoom ? '180%' : '100%';
+  image.style.maxWidth = zoom ? 'none' : '';
+  const button = document.getElementById('feedback-zoom');
+  button.setAttribute('aria-pressed', String(zoom));
+  button.textContent = zoom ? 'Fit image' : 'Zoom in';
+  image.parentElement.scrollTo(0, 0);
+}
 function openFeedbackImageLightbox(src) {
+  zoomFeedbackImage(false);
   document.getElementById('feedback-image-lightbox-img').src = src;
   document.getElementById('feedback-image-lightbox').showModal();
 }
@@ -158,17 +170,24 @@ var feedbackResolveTargetId = null;
 
 function openFeedbackResolveDialog(reportId) {
   feedbackResolveTargetId = reportId;
+  document.getElementById('feedback-original').textContent = document.getElementById('feedback-message-' + reportId).textContent;
+  document.getElementById('send-resolution').disabled = true;
   document.getElementById('feedback-resolve-reply').value = '';
   document.getElementById('feedback-resolve-dialog').showModal();
 }
 
 async function submitFeedbackResolve() {
-  const reply = document.getElementById('feedback-resolve-reply').value.trim();
+  const button = document.getElementById('send-resolution');
+  if (button.disabled) return;
+  const field = document.getElementById('feedback-resolve-reply');
+  const reply = field.value.trim();
   if (!reply) {
     showToast('Enter a reply before marking this resolved', 'error');
     return;
   }
   try {
+    button.disabled = field.disabled = true;
+    button.textContent = 'Sending…';
     const res = await fetch(`/api/v1/feedback/${feedbackResolveTargetId}/resolve`, {
       method: 'POST',
       headers: {
@@ -189,6 +208,9 @@ async function submitFeedbackResolve() {
     window.location.reload();
   } catch (err) {
     showToast("That action couldn't be completed", 'error');
+  } finally {
+    button.disabled = field.disabled = false;
+    button.textContent = 'Mark resolved';
   }
 }
 

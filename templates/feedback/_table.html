@@ -11,16 +11,23 @@
                        {% endif %}">{{ r.category }}</span>
           {% if r.status == 'resolved' %}
           <span class="record-table-status record-table-status-success">Resolved</span>
+          {% else %}
+          <span class="record-table-status record-table-status-warning">Open</span>
           {% endif %}
-          <span class="text-xs text-base-content/50">{{ full_name(r.first_name, r.last_name) }} (@{{ r.username }})</span>
+          <span class="text-xs text-base-content/70">{{ full_name(r.first_name, r.last_name) }} (@{{ r.username }})</span>
           <span class="text-xs text-base-content/30">&middot;</span>
-          <span class="text-xs text-base-content/40">{{ r.created_at | format_date }}</span>
+          <span class="text-xs text-base-content/70">{{ r.created_at | format_date }}</span>
           {% if r.page_path %}
           <span class="text-xs text-base-content/30">&middot;</span>
-          <span class="text-xs text-base-content/40 font-mono">{{ r.page_path }}</span>
+          <span class="text-xs text-base-content/70 font-mono">{{ r.page_path }}</span>
           {% endif %}
         </div>
-        <p class="text-sm text-base-content mt-2 whitespace-pre-wrap break-words">{{ r.message }}</p>
+        {% if r.message|length > 320 %}
+        <details class="mt-2">
+          <summary class="cursor-pointer text-sm text-primary break-words">{{ r.message[:140] }}… Read full report</summary>
+        {% endif %}
+        <p id="feedback-message-{{ r.id }}" class="text-sm text-base-content mt-2 whitespace-pre-wrap break-words">{{ r.message }}</p>
+        {% if r.message|length > 320 %}</details>{% endif %}
 
         {% set images = images_by_report.get(r.id, []) %}
         {% if images %}
@@ -28,18 +35,18 @@
           {% for img in images %}
           <button type="button" onclick="openFeedbackImageLightbox('{{ url_for('static', filename=img.image_path) }}')"
                   class="block w-20 h-20 rounded-lg overflow-hidden border border-base-300 hover:opacity-80 transition-opacity">
-            <img src="{{ url_for('static', filename=img.image_path) }}" alt="Screenshot" class="w-full h-full object-cover">
+            <img src="{{ url_for('static', filename=img.image_path) }}" loading="lazy" decoding="async" alt="Screenshot {{ loop.index }} of {{ images|length }}" class="w-full h-full object-cover">
           </button>
           {% endfor %}
         </div>
         {% endif %}
 
         {% if r.status == 'resolved' and r.resolved_at %}
-        <p class="text-xs text-base-content/40 mt-2">Resolved {{ r.resolved_at }}</p>
+        <p class="text-xs text-base-content/70 mt-2">Resolved {{ r.resolved_at | format_date }}</p>
         {% endif %}
         {% if r.status == 'resolved' and r.admin_response %}
         <div class="mt-2 bg-base-200/60 rounded-lg px-3 py-2 text-sm">
-          <p class="text-xs font-semibold text-base-content/50 tracking-wide mb-0.5">REPLY</p>
+          <p class="text-xs font-semibold text-base-content/70 tracking-wide mb-0.5">REPLY</p>
           <p class="whitespace-pre-wrap break-words">{{ r.admin_response }}</p>
         </div>
         {% endif %}
@@ -60,7 +67,7 @@
     </div>
   </div>
   {% else %}
-  <div class="flex flex-col items-center justify-center text-sm text-base-content/50 py-16">
+  <div class="flex flex-col items-center justify-center text-sm text-base-content/70 py-16">
     {% if status == 'open' %}No open feedback - all caught up.{% else %}No feedback matches these filters.{% endif %}
     {{ empty_reset() }}
   </div>
