@@ -797,8 +797,10 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
 }
 
 #account-menu-trigger {
-  min-height: 3.375rem;
-  padding: .5rem .4375rem;
+  height: 3.375rem;
+  padding: .5rem .375rem;
+  white-space: nowrap;
+  overflow: hidden;
   border: 1px solid var(--nav-rule);
   background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
   border-radius: .75rem;
@@ -828,29 +830,22 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
   background: #22c776;
 }
 
-:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #sidebar-header {
-  flex-direction: column;
-  justify-content: center;
-  padding-inline: 0;
-  gap: .5rem;
-  height: clamp(80px, 12dvh, 100px);
+/* Keep the header, section spacers and profile at identical coordinates.
+   Only the sidebar width changes. The collapsed rail itself expands on click. */
+#sidebar { transition-property: width; }
+#sidebar-toggle { transition: opacity 50ms ease 180ms; }
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #sidebar-toggle {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: none;
 }
-
-:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) .nav-group-label {
-  height: clamp(8px, 2dvh, 18px);
-  margin-top: clamp(4px, 1.25dvh, 14px);
-  padding: 0;
-  border-top: 1px solid var(--nav-rule);
-}
-:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) .nav-footer { margin-top: auto; }
 :is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #account-menu-trigger {
   background: transparent;
   border-color: transparent;
-  padding-inline: 6px;
 }
 :is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #sidebar-account {
-  border-top: 1px solid var(--nav-rule);
-  padding-block: .375rem;
+  box-shadow: inset 0 1px var(--nav-rule);
 }
 :is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) .nav-count {
   position: absolute;
