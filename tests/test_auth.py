@@ -618,10 +618,12 @@ def test_sidebar_borrowed_badge_ignores_returned_items(as_admin, conn, asset_id,
         (asset_id, member_id),
     )
     conn.commit()
-    assert "1 currently borrowed" in client.get("/assets").get_data(as_text=True)
+    link = client.get("/assets").get_data(as_text=True).split('href="/transactions"', 1)[1].split("</a>", 1)[0]
+    assert "1 currently borrowed" in link and "1 overdue" in link and "data-overdue" in link
     conn.execute("UPDATE transactions SET due_date=datetime('now','+1 day')")
     conn.commit()
-    assert "1 currently borrowed" in client.get("/assets").get_data(as_text=True)
+    link = client.get("/assets").get_data(as_text=True).split('href="/transactions"', 1)[1].split("</a>", 1)[0]
+    assert "1 currently borrowed" in link and "data-overdue" not in link
     conn.execute("UPDATE transactions SET status='returned'")
     conn.commit()
     html = client.get("/assets").get_data(as_text=True)

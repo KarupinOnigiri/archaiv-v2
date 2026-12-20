@@ -36,6 +36,7 @@ from routes.setup import setup_bp
 from routes.notifications import notifications_bp
 from routes.feedback import feedback_bp, get_open_feedback_count
 from services.loan_service import sweep_overdue_members
+from services.asset_service import get_maintenance_badge_counts
 from services.maintenance_service import sweep_maintenance_due
 from services.reservation_service import sweep_expired_reservations
 from services.notification_service import (
@@ -190,12 +191,16 @@ def inject_csrf_token():
         else 0
     )
     # Only page navigation renders the sidebar.
-    nav_borrowed = nav_scheduled = 0
+    nav_borrowed = nav_loan_overdue = nav_scheduled = 0
+    nav_maintenance = nav_service_overdue = 0
     if staff_member and (request.endpoint == "home" or request.blueprint == "pages"):
+        if feature_flags["assets"]:
+            nav_maintenance, nav_service_overdue = get_maintenance_badge_counts(conn)
         if feature_flags["transactions"]:
-            nav_borrowed = conn.execute("""
-                SELECT COUNT(*) FROM transactions WHERE status = 'borrowed'
-            """).fetchone()[0]
+            nav_borrowed, nav_loan_overdue = conn.execute("""
+                SELECT COUNT(*), COUNT(*) FILTER (WHERE due_date < datetime('now', 'localtime'))
+                FROM transactions WHERE status = 'borrowed'
+            """).fetchone()
         if feature_flags["reservations"] and staff_member["role"] in ("admin", "in_charge", "tool_keeper"):
             scope, params = "", ()
             if staff_member["role"] == "tool_keeper":
@@ -221,6 +226,9 @@ def inject_csrf_token():
         "open_feedback_count": open_feedback_count,
         "active_alarm_count": active_alarm_count,
         "nav_borrowed": nav_borrowed,
+        "nav_loan_overdue": nav_loan_overdue,
+        "nav_maintenance": nav_maintenance,
+        "nav_service_overdue": nav_service_overdue,
         "nav_scheduled": nav_scheduled,
         # For the "My Account" modal - comes from the linked member record, not the staff table.
         # barcode_id mismo (dili staff_code) - kay ang actual barcode nga

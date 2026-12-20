@@ -353,6 +353,26 @@ def get_assets_table_context(conn, args, limit, offset):
     }, None
 
 
+# Same cutoff as the Inventory rows. Count a tool once even if both triggers apply.
+_USAGE_DUE = "(maintenance_interval_checkouts IS NOT NULL AND checkouts_since_maintenance >= maintenance_interval_checkouts)"
+_MAINTENANCE_COUNTS = f"""
+    COUNT(*) FILTER (WHERE status != 'maintenance' AND (
+        next_maintenance_due <= date('now', 'localtime', ? || ' days') OR {_USAGE_DUE}
+    )) AS maintenance_due_soon_count,
+    COUNT(*) FILTER (WHERE status != 'maintenance' AND (
+        next_maintenance_due <= date('now', 'localtime') OR {_USAGE_DUE}
+    )) AS maintenance_overdue_count
+"""
+
+
+def get_maintenance_badge_counts(conn):
+    return conn.execute(
+        f"SELECT {_MAINTENANCE_COUNTS} FROM assets WHERE deleted_at IS NULL "
+        "AND (next_maintenance_due IS NOT NULL OR maintenance_interval_checkouts IS NOT NULL)",
+        (str(get_maintenance_reminder_lead_days(conn)),),
+    ).fetchone()
+
+
 def get_asset_stat_cards(conn):
     """Ang 4 ka numero sa Inventory page's stat cards (All/Available/
     Borrowed/Maintenance) dungan sa low-stock ug maintenance-due-soon
@@ -362,7 +382,7 @@ def get_asset_stat_cards(conn):
     stat_maintenance, stat_low_stock, stat_maintenance_due_soon}."""
     lead_days = get_maintenance_reminder_lead_days(conn)
     counts = conn.execute(
-        """
+        f"""
         SELECT
             COUNT(*) AS all_count,
             SUM(CASE WHEN status = 'available' THEN 1 ELSE 0 END) AS available_count,
@@ -370,10 +390,7 @@ def get_asset_stat_cards(conn):
             SUM(CASE WHEN status = 'maintenance' THEN 1 ELSE 0 END) AS maintenance_count,
             SUM(CASE WHEN asset_type = 'consumable' AND reorder_threshold IS NOT NULL
                        AND quantity <= reorder_threshold THEN 1 ELSE 0 END) AS low_stock_count,
-            SUM(CASE WHEN status != 'maintenance' AND (
-                    (next_maintenance_due IS NOT NULL AND next_maintenance_due <= date('now', 'localtime', ? || ' days'))
-                    OR (maintenance_interval_checkouts IS NOT NULL AND checkouts_since_maintenance >= maintenance_interval_checkouts)
-                ) THEN 1 ELSE 0 END) AS maintenance_due_soon_count
+            {_MAINTENANCE_COUNTS}
         FROM assets
         WHERE deleted_at IS NULL
         """,
@@ -385,7 +402,8 @@ def get_asset_stat_cards(conn):
         "stat_borrowed": counts["borrowed_count"] or 0,
         "stat_maintenance": counts["maintenance_count"] or 0,
         "stat_low_stock": counts["low_stock_count"] or 0,
-        "stat_maintenance_due_soon": counts["maintenance_due_soon_count"] or 0,
+        "stat_maintenance_due_soon": counts["maintenance_due_soon_count"],
+        "stat_maintenance_overdue": counts["maintenance_overdue_count"],
     }
 
 

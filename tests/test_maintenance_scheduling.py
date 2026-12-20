@@ -273,3 +273,25 @@ def test_maintenance_settings_changes_new_asset_default(as_admin, conn, category
     computed = _default_next_maintenance_due(conn, None, None)
     expected = (date.today() + timedelta(days=30)).isoformat()
     assert computed == expected
+
+
+def test_inventory_badge_prioritizes_one_overdue_tool(as_admin, conn, category_id):
+    client, _, _ = as_admin
+
+    def link():
+        html = client.get("/assets").get_data(as_text=True)
+        return html.split('href="/assets"', 1)[1].split("</a>", 1)[0]
+
+    make_asset(conn, category_id, name="Later", next_maintenance_due=FAR)
+    assert "nav-count" not in link()
+    make_asset(conn, category_id, name="Soon", next_maintenance_due=SOON)
+    upcoming = link()
+    assert "1 maintenance due" in upcoming and "data-overdue" not in upcoming
+    tool = make_asset(conn, category_id, name="Due", next_maintenance_due=PAST, maintenance_interval_checkouts=2)
+    conn.execute("UPDATE assets SET checkouts_since_maintenance=2 WHERE id=?", (tool,))
+    conn.commit()
+    urgent = link()
+    assert "2 maintenance due" in urgent and "1 overdue" in urgent and "data-overdue" in urgent
+    cards = get_asset_stat_cards(conn)
+    assert cards["stat_maintenance_due_soon"] == 2
+    assert cards["stat_maintenance_overdue"] == 1

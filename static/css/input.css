@@ -791,11 +791,16 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
   color: white;
 }
 
-#sidebar-nav [href="/transactions"] .nav-count {
+#sidebar-nav :is([href="/assets"], [href="/transactions"]) .nav-count {
   background: #ffbe3926;
   color: #ffca68;
 }
-html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { color: #894500; }
+html[data-sidebar="light"] #sidebar-nav :is([href="/assets"], [href="/transactions"]) .nav-count { color: #894500; }
+#sidebar-nav .sidebar-link .nav-count[data-overdue] {
+  background: #ef44442b;
+  color: #ff9999;
+}
+html[data-sidebar="light"] #sidebar-nav .sidebar-link .nav-count[data-overdue] { color: #a71621; }
 #sidebar-nav [href="/reservations"] .nav-count {
   background: var(--nav-rule);
   color: var(--color-base-content);
@@ -869,7 +874,8 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
   background: #4885ff;
   box-shadow: 0 0 0 2px var(--color-base-100);
 }
-#sidebar.collapsed [href="/transactions"] .nav-count { background: #efa923; }
+#sidebar.collapsed :is([href="/assets"], [href="/transactions"]) .nav-count { background: #efa923; }
+#sidebar.collapsed .sidebar-link .nav-count[data-overdue] { background: #f04444; }
 #sidebar.collapsed [href="/reservations"] .nav-count { background: var(--nav-muted); }
 
 #sidebar.collapsed [href="/reservations"] .nav-count,

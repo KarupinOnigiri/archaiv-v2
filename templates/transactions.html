@@ -521,26 +521,7 @@ window.pageConfigRequestHandler = function (evt) {
   }
 };
 
-function syncLoanBadge() {
-  const link = document.querySelector('#sidebar-nav a[href="/transactions"]');
-  const count = Number(document.getElementById('stat-card-borrowed')?.dataset.count);
-  if (!link || !Number.isInteger(count)) return;
-  const label = 'Borrow & Return' + (count ? ' · ' + count + ' currently borrowed' : '');
-  link.setAttribute('aria-label', label);
-  link.dataset.tooltip = label + ' (Alt+Shift+' + link.dataset.shortcutKey + ')';
-  let badge = link.querySelector('.nav-count');
-  if (!count) return badge?.remove();
-  if (!badge) {
-    badge = document.createElement('span');
-    badge.className = 'nav-count';
-    badge.setAttribute('aria-hidden', 'true');
-    link.append(badge);
-  }
-  badge.textContent = count;
-}
-
 window.pageAfterSwapHandler = function (evt) {
-  if (evt.target?.id === 'stat-cards-container') syncLoanBadge();
   if (evt.target && evt.target.id === 'transaction-table-container') {
     updateFilterUI();
     clearTxnSelection();

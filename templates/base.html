@@ -543,7 +543,9 @@
         'Staff': 'K', 'Monitoring': 'O', 'Activity Log': 'L', 'Feedback': 'F', 'System': 'Y',
         'Reservations': 'V'
       } %}
+      {% set overdue_counts = {"Inventory": nav_service_overdue, "Borrow & Return": nav_loan_overdue} %}
       {% set nav_counts = {
+        "Inventory": (nav_maintenance, "maintenance due"),
         "Approvals": (pending_approvals_count, "pending"),
         "Feedback": (open_feedback_count, "open"),
         "Borrow & Return": (nav_borrowed, "currently borrowed"),
@@ -551,7 +553,7 @@
       } %}
       {% macro nav_name(label) -%}
         {% set count, description = nav_counts.get(label, (0, "")) -%}
-        {{ label }}{% if count %} · {{ "9+" if count > 9 and label != "Borrow & Return" else count }} {{ description }}{% endif %}
+        {{ label }}{% if count %} · {{ "9+" if count > 9 and label not in overdue_counts else count }} {{ description }}{% if overdue_counts.get(label) %} · {{ overdue_counts[label] }} overdue{% endif %}{% endif %}
       {%- endmacro %}
       {% macro tab_tooltip(label) -%}
         {{ nav_name(label) }} (Alt+Shift+{{ SIDEBAR_SHORTCUT_KEYS[label] }})
@@ -559,7 +561,7 @@
       {% macro nav_badge(label) -%}
         {% set count, description = nav_counts.get(label, (0, "")) %}
         {% if count %}
-          <span class="nav-count" aria-hidden="true">{{ "9+" if count > 9 and label != "Borrow & Return" else count }}</span>
+          <span class="nav-count"{% if overdue_counts.get(label) %} data-overdue{% endif %} aria-hidden="true">{{ "9+" if count > 9 and label not in overdue_counts else count }}</span>
         {% endif %}
       {%- endmacro %}
       <!-- Boosted: clicking any link in here (Dashboard, Inventory, Members, ...)

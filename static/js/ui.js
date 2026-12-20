@@ -230,6 +230,32 @@ function formatDateTime12h(raw, opts) {
     if (container) document.getElementById(container.dataset.resetFilters)?.click();
   });
 
+  function syncDueBadge(cards) {
+    const inventory = cards.querySelector('#stat-card-maintenance[data-due]');
+    const loans = cards.querySelector('#stat-card-borrowed[data-count]');
+    if (!inventory && !loans) return;
+    const href = inventory ? '/assets' : '/transactions';
+    const link = document.querySelector('#sidebar-nav a[href="' + href + '"]');
+    const count = Number(inventory ? inventory.dataset.due : loans.dataset.count);
+    const overdue = Number(inventory ? inventory.dataset.overdue : cards.querySelector('#stat-card-overdue')?.dataset.count);
+    if (!link || !Number.isInteger(count)) return;
+    const name = link.querySelector('.sidebar-label').textContent.trim();
+    const description = inventory ? ' maintenance due' : ' currently borrowed';
+    const label = name + (count ? ' · ' + count + description : '') + (overdue ? ' · ' + overdue + ' overdue' : '');
+    link.setAttribute('aria-label', label);
+    link.dataset.tooltip = label + ' (Alt+Shift+' + link.dataset.shortcutKey + ')';
+    let badge = link.querySelector('.nav-count');
+    if (!count) return badge?.remove();
+    if (!badge) {
+      badge = document.createElement('span');
+      badge.className = 'nav-count';
+      badge.setAttribute('aria-hidden', 'true');
+      link.append(badge);
+    }
+    badge.toggleAttribute('data-overdue', overdue > 0);
+    badge.textContent = count;
+  }
+
   setTimeout(() => document.querySelectorAll('[data-reset-filters]').forEach(syncTableFeedback), 0);
 
   document.body.addEventListener('htmx:afterSwap', function (e) {
@@ -237,6 +263,7 @@ function formatDateTime12h(raw, opts) {
       window.pageAfterSwapHandler(e);
     }
     const target = e.detail?.target;
+    if (target?.id === 'stat-cards-container') syncDueBadge(target);
     if (target?.matches('[data-reset-filters]')) {
       syncTableFeedback(target);
     } else if (target?.id === 'main-content') {
