@@ -57,6 +57,13 @@ def run(db, size):
         previous = measure(db, "old " + code, (OLD, (code, code, decimal_scan_hex_suffix(code))))
         current = measure(db, "new " + code, scan_query(code))
         assert previous == current and current[0][0] == size
+    joined = """SELECT COUNT(*) FROM transactions
+                JOIN assets ON transactions.asset_id = assets.id
+                JOIN members ON transactions.member_id = members.id"""
+    for clause in ("", " WHERE transactions.status='returned'"):
+        old_count = measure(db, "joined count" + clause, (joined + clause, ()))
+        direct = measure(db, "direct count" + clause, ("SELECT COUNT(*) FROM transactions" + clause, ()))
+        assert old_count == direct == [(size,)]
     queries = [scan_query(str(size)), (HISTORY, (1,)), (EVENTS, ())]
     old_rows = measure(db, "old history", queries[1])
     migration = Path(__file__).resolve().parents[1] / "migrations/0069_transaction_history.sql"

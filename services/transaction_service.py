@@ -368,15 +368,14 @@ def get_transactions_table_context(conn, args, limit, offset):
         return None, (jsonify({"error": "sort_dir must be 'asc' or 'desc'"}), 400)
     sort_column = TRANSACTIONS_SORTABLE_COLUMNS[sort_by]
 
-    total_count = conn.execute(
-        f"""
-        SELECT COUNT(*) AS cnt
-        FROM transactions
+    # Only text search uses asset/member fields. Both foreign keys are
+    # required, so joining them cannot change the other filters' row count.
+    count_joins = """
         JOIN assets ON transactions.asset_id = assets.id
         JOIN members ON transactions.member_id = members.id
-        {where_sql}
-        """,
-        params,
+    """ if args.get("q") else ""
+    total_count = conn.execute(
+        f"SELECT COUNT(*) AS cnt FROM transactions {count_joins} {where_sql}", params
     ).fetchone()["cnt"]
 
     transactions = conn.execute(
