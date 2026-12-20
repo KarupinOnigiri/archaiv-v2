@@ -188,8 +188,10 @@ function renderWaitingBadges() {
     if (!createdAt) return;
     const isPending = el.dataset.pending === 'true';
     const { text, days } = formatWaiting(createdAt);
-    el.textContent = text;
-    el.classList.toggle('text-warning', isPending && days >= REQUEST_AGING_THRESHOLD_DAYS);
+    el.textContent = isPending ? text : '—';
+    el.classList.toggle('record-table-status', isPending && days >= REQUEST_AGING_THRESHOLD_DAYS);
+    el.classList.toggle('record-table-status-warning', isPending && days >= REQUEST_AGING_THRESHOLD_DAYS);
+    el.title = isPending ? 'Filed ' + createdAt : 'Reviewed or withdrawn';
     el.classList.toggle('font-medium', isPending && days >= REQUEST_AGING_THRESHOLD_DAYS);
     if (isPending && days >= REQUEST_AGING_THRESHOLD_DAYS) {
       el.title = `Filed ${Math.floor(days)} day${Math.floor(days) === 1 ? '' : 's'} ago and still pending`;
@@ -332,6 +334,7 @@ function switchRequestsTab(tab) {
   try {
     const url = new URL(window.location.href);
     url.searchParams.set('tab', tab);
+    if (params.limit) url.searchParams.set('limit', params.limit);
     history.replaceState(null, '', url.pathname + '?' + url.searchParams.toString());
   } catch (e) {
     // Non-critical.
@@ -363,6 +366,7 @@ window.pageConfigRequestHandler = function (evt) {
         url.searchParams.delete(urlKey);
       }
     });
+    if (params.limit) url.searchParams.set('limit', params.limit);
     history.replaceState(null, '', url.pathname + '?' + url.searchParams.toString());
   } catch (e) {
     // URL sync is a non-critical enhancement - never let it break the actual request.
@@ -375,7 +379,11 @@ window.pageConfigRequestHandler = function (evt) {
 // denying one request can change the *other* tab's contents too (e.g. an
 // admin deactivation finalizing changes who counts as an eligible approver
 // elsewhere), and the sidebar's Approvals badge needs to update either way.
+var pendingRequestActions = new Set();
 async function requestAction(url, body, successMessage) {
+  const key = url.slice(0, url.lastIndexOf('/'));
+  if (pendingRequestActions.has(key)) return;
+  pendingRequestActions.add(key);
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -401,6 +409,8 @@ async function requestAction(url, body, successMessage) {
     window.location.reload();
   } catch (err) {
     showToast("That action couldn't be completed", 'error');
+  } finally {
+    pendingRequestActions.delete(key);
   }
 }
 
@@ -422,11 +432,11 @@ function rowSubjectName(triggerEl) {
 // shape as confirmBulkDeactivate() on the Staff/Members pages, just
 // generalized (icon, colors, labels all passed in) since this needs four
 // different flavors of it (approve x2, cancel x2) rather than one.
-function showConfirmDialog({ iconPath, iconClass, title, message, confirmLabel, confirmClass, onConfirm }) {
+function showConfirmDialog({ trigger, iconPath, iconClass, title, message, confirmLabel, confirmClass, onConfirm }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4';
   backdrop.innerHTML = `
-    <div class="bg-base-100 rounded-xl shadow-xl border border-base-300 w-full max-w-sm p-5" role="alertdialog" aria-modal="true" aria-labelledby="request-confirm-title">
+    <div class="bg-base-100 rounded-xl shadow-xl border border-base-300 w-full max-w-md p-5 overflow-y-auto" style="max-height:90vh" role="alertdialog" aria-modal="true" aria-labelledby="request-confirm-title">
       <div class="flex items-start gap-3">
         <div class="w-9 h-9 rounded-full ${iconClass}/10 flex items-center justify-center shrink-0">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 ${iconClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${iconPath}</svg>
@@ -444,10 +454,20 @@ function showConfirmDialog({ iconPath, iconClass, title, message, confirmLabel, 
         <button type="button" id="request-confirm-ok-btn" class="btn ${confirmClass} btn-sm">${escapeHtml(confirmLabel)}</button>
       </div>
     </div>`;
+  const row = trigger?.closest('tr');
+  if (row) {
+    const context = document.createElement('div');
+    context.className = 'mt-3 rounded-lg bg-base-200 p-3 text-sm break-words whitespace-pre-wrap';
+    context.style.maxHeight = '25vh';
+    context.style.overflowY = 'auto';
+    context.textContent = 'Requested by ' + row.cells[1].innerText.trim() + '\n' + row.cells[2].innerText.trim();
+    backdrop.querySelector('p').after(context);
+  }
   document.body.appendChild(backdrop);
 
   function close() {
     backdrop.remove();
+    trigger?.focus();
     document.removeEventListener('keydown', onKeydown);
   }
   function onKeydown(e) {
@@ -458,18 +478,18 @@ function showConfirmDialog({ iconPath, iconClass, title, message, confirmLabel, 
   backdrop.querySelector('#request-confirm-close-btn').addEventListener('click', close);
   backdrop.querySelector('#request-confirm-cancel-btn').addEventListener('click', close);
   backdrop.querySelector('#request-confirm-ok-btn').addEventListener('click', () => { close(); onConfirm(); });
-  backdrop.querySelector('#request-confirm-ok-btn').focus();
+  backdrop.querySelector('#request-confirm-cancel-btn').focus();
 }
 
 // Same shape as showConfirmDialog, plus a reason textarea - used for Deny.
 // When reasonRequired is true the confirm button stays disabled until
 // something's typed, rather than letting an empty reason through and
 // having the server reject it after the dialog's already closed.
-function showReasonDialog({ iconPath, iconClass, title, message, placeholder, reasonRequired, confirmLabel, confirmClass, onConfirm }) {
+function showReasonDialog({ trigger, iconPath, iconClass, title, message, placeholder, reasonRequired, confirmLabel, confirmClass, onConfirm }) {
   const backdrop = document.createElement('div');
   backdrop.className = 'fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4';
   backdrop.innerHTML = `
-    <div class="bg-base-100 rounded-xl shadow-xl border border-base-300 w-full max-w-sm p-5" role="alertdialog" aria-modal="true" aria-labelledby="request-reason-title">
+    <div class="bg-base-100 rounded-xl shadow-xl border border-base-300 w-full max-w-md p-5 overflow-y-auto" style="max-height:90vh" role="alertdialog" aria-modal="true" aria-labelledby="request-reason-title">
       <div class="flex items-start gap-3">
         <div class="w-9 h-9 rounded-full ${iconClass}/10 flex items-center justify-center shrink-0">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 ${iconClass}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${iconPath}</svg>
@@ -490,6 +510,15 @@ function showReasonDialog({ iconPath, iconClass, title, message, placeholder, re
         <button type="button" id="request-reason-ok-btn" class="btn ${confirmClass} btn-sm" ${reasonRequired ? 'disabled' : ''}>${escapeHtml(confirmLabel)}</button>
       </div>
     </div>`;
+  const row = trigger?.closest('tr');
+  if (row) {
+    const context = document.createElement('div');
+    context.className = 'mt-3 rounded-lg bg-base-200 p-3 text-sm break-words whitespace-pre-wrap';
+    context.style.maxHeight = '25vh';
+    context.style.overflowY = 'auto';
+    context.textContent = 'Requested by ' + row.cells[1].innerText.trim() + '\n' + row.cells[2].innerText.trim();
+    backdrop.querySelector('p').after(context);
+  }
   document.body.appendChild(backdrop);
 
   const textarea = backdrop.querySelector('#request-reason-input');
@@ -501,6 +530,7 @@ function showReasonDialog({ iconPath, iconClass, title, message, placeholder, re
 
   function close() {
     backdrop.remove();
+    trigger?.focus();
     document.removeEventListener('keydown', onKeydown);
   }
   function onKeydown(e) {
@@ -526,7 +556,7 @@ var ICON_WARN = '<path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1
 function approveUnrestrictionRequest(id, btn) {
   const name = rowSubjectName(btn);
   showConfirmDialog({
-    iconPath: ICON_CHECK, iconClass: 'text-success',
+    trigger: btn, iconPath: ICON_CHECK, iconClass: 'text-success',
     title: 'Approve unrestriction request?',
     message: `${name}'s restriction is lifted immediately once approved.`,
     confirmLabel: 'Approve', confirmClass: 'btn-success',
@@ -537,7 +567,7 @@ function approveUnrestrictionRequest(id, btn) {
 function denyUnrestrictionRequest(id, btn) {
   const name = rowSubjectName(btn);
   showReasonDialog({
-    iconPath: ICON_X, iconClass: 'text-error',
+    trigger: btn, iconPath: ICON_X, iconClass: 'text-error',
     title: 'Deny unrestriction request?',
     message: `Explain why ${name}'s restriction should stay in place - this is shown to the requester.`,
     placeholder: 'Reason for denying (required)',
@@ -549,7 +579,7 @@ function denyUnrestrictionRequest(id, btn) {
 function cancelUnrestrictionRequest(id, btn) {
   const name = rowSubjectName(btn);
   showConfirmDialog({
-    iconPath: ICON_WARN, iconClass: 'text-warning',
+    trigger: btn, iconPath: ICON_WARN, iconClass: 'text-warning',
     title: 'Cancel this request?',
     message: `Withdraws your unrestriction request for ${name}. You can file a new one later if needed.`,
     confirmLabel: 'Cancel Request', confirmClass: 'btn-warning',
@@ -560,7 +590,7 @@ function cancelUnrestrictionRequest(id, btn) {
 function approveDeactivationRequest(id, btn) {
   const name = rowSubjectName(btn);
   showReasonDialog({
-    iconPath: ICON_CHECK, iconClass: 'text-success',
+    trigger: btn, iconPath: ICON_CHECK, iconClass: 'text-success',
     title: 'Approve deactivation request?',
     message: `Records your approval for deactivating ${name}. This is just your vote - the requester decides when (or whether) to actually deactivate the account once enough votes are in.`,
     placeholder: 'Reason for approving (required)',
@@ -572,7 +602,7 @@ function approveDeactivationRequest(id, btn) {
 function denyDeactivationRequest(id, btn) {
   const name = rowSubjectName(btn);
   showReasonDialog({
-    iconPath: ICON_X, iconClass: 'text-error',
+    trigger: btn, iconPath: ICON_X, iconClass: 'text-error',
     title: 'Deny deactivation request?',
     message: `Records your denial for deactivating ${name}. This is just your vote - it doesn't cancel the request by itself, the requester sees it (with your reason) before deciding.`,
     placeholder: 'Reason for denying (required)',
@@ -584,7 +614,7 @@ function denyDeactivationRequest(id, btn) {
 function cancelDeactivationRequest(id, btn) {
   const name = rowSubjectName(btn);
   showConfirmDialog({
-    iconPath: ICON_WARN, iconClass: 'text-warning',
+    trigger: btn, iconPath: ICON_WARN, iconClass: 'text-warning',
     title: 'Cancel this request?',
     message: `Withdraws your deactivation request for ${name}. You can file a new one later if needed.`,
     confirmLabel: 'Cancel Request', confirmClass: 'btn-warning',
@@ -595,7 +625,7 @@ function cancelDeactivationRequest(id, btn) {
 function finalizeDeactivationRequest(id, btn) {
   const name = rowSubjectName(btn);
   showConfirmDialog({
-    iconPath: ICON_WARN, iconClass: 'text-error',
+    trigger: btn, iconPath: ICON_WARN, iconClass: 'text-error',
     title: 'Deactivate this admin account?',
     message: `This actually deactivates ${name}'s admin account, right now. Only do this once you've reviewed everyone's votes and reasons.`,
     confirmLabel: 'Deactivate', confirmClass: 'btn-error',

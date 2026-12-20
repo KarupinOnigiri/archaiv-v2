@@ -82,10 +82,10 @@
             {% elif req.my_decision == "deny" %}
             <span class="text-error text-xs px-1.5" data-tooltip="You already voted on this request">You denied</span>
             {% else %}
-            <button type="button" class="btn btn-ghost btn-xs text-success" data-tooltip="Approve" onclick="approveDeactivationRequest({{ req.id }}, this)">
+            <button type="button" class="btn btn-ghost btn-xs text-success" aria-label="Approve request" data-tooltip="Approve" onclick="approveDeactivationRequest({{ req.id }}, this)">
               {{ icon_shield_check() }}
             </button>
-            <button type="button" class="btn btn-ghost btn-xs text-error" data-tooltip="Deny" onclick="denyDeactivationRequest({{ req.id }}, this)">
+            <button type="button" class="btn btn-ghost btn-xs text-error" aria-label="Deny request" data-tooltip="Deny" onclick="denyDeactivationRequest({{ req.id }}, this)">
               {{ icon_shield_alert() }}
             </button>
             {% endif %}

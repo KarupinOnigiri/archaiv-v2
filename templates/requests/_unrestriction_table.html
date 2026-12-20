@@ -64,10 +64,10 @@
       <td role="cell" data-label="Actions" class="py-2 text-right">
         {% if req.status == "pending" %}
           {% if can_review and staff.member_id != req.member_id %}
-          <button type="button" class="btn btn-ghost btn-xs text-success" data-tooltip="Approve" onclick="approveUnrestrictionRequest({{ req.id }}, this)">
+          <button type="button" class="btn btn-ghost btn-xs text-success" aria-label="Approve request" data-tooltip="Approve" onclick="approveUnrestrictionRequest({{ req.id }}, this)">
             {{ icon_shield_check() }}
           </button>
-          <button type="button" class="btn btn-ghost btn-xs text-error" data-tooltip="Deny" onclick="denyUnrestrictionRequest({{ req.id }}, this)">
+          <button type="button" class="btn btn-ghost btn-xs text-error" aria-label="Deny request" data-tooltip="Deny" onclick="denyUnrestrictionRequest({{ req.id }}, this)">
             {{ icon_shield_alert() }}
           </button>
           {% endif %}
