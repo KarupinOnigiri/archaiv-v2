@@ -83,9 +83,14 @@ def _find_device():
         )
 
     for path in evdev.list_devices():
-        device = evdev.InputDevice(path)
+        try:
+            device = evdev.InputDevice(path)
+        except OSError:
+            # A different device may be inaccessible or disappear during enumeration.
+            continue
         if config.HID_DEVICE_NAME.lower() in device.name.lower():
             return device
+        device.close()
 
     raise RuntimeError(
         f"No input device matching HID_DEVICE_NAME='{config.HID_DEVICE_NAME}' was found. "
@@ -103,9 +108,9 @@ def is_device_present():
     if not config.HID_DEVICE_NAME:
         return False
     try:
-        _find_device()
+        _find_device().close()
         return True
-    except (RuntimeError, ImportError):
+    except (RuntimeError, ImportError, OSError):
         return False
 
 
@@ -135,19 +140,20 @@ def read_tags(on_tag):
         )
         return
 
-    buffer = []
-
     while True:
+        buffer = []
         try:
             device = _find_device()
             logger.info(f"Reading tags from '{device.name}' ({device.path})")
-            device.grab()  # exclusive access - keystrokes don't also leak to a console/getty
+            grabbed = False
             try:
+                device.grab()
+                grabbed = True
                 reader_state.connected.set()
                 for event in device.read_loop():
                     if event.type != ecodes.EV_KEY or event.value != 1:  # key-down only
                         continue
-                    keycode = ecodes.KEY[event.code]
+                    keycode = ecodes.KEY.get(event.code)
                     if keycode == "KEY_ENTER":
                         if buffer:
                             tag_id = "".join(buffer)
@@ -160,9 +166,13 @@ def read_tags(on_tag):
             finally:
                 reader_state.connected.clear()
                 try:
-                    device.ungrab()
+                    if grabbed:
+                        device.ungrab()
                 except OSError:
                     pass
+                finally:
+                    device.close()
+            raise OSError("Reader stream ended")
         except OSError as e:
             logger.warning(
                 f"Lost connection to the RFID reader ({e}); retrying in 3s..."

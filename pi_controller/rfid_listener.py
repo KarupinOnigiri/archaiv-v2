@@ -177,7 +177,7 @@ def _deliver(tag_id, client_detected_at_ms, sample, state):
 
 
 def _send_detection(tag_id, client_detected_at_ms, sample, state):
-    logger.info(f"Tag detected: {tag_id}")
+    logger.info("Tag detected")
     result = api_client.record_detection(
         tag_id, client_detected_at_ms=client_detected_at_ms, rssi_dbm=sample
     )
@@ -191,7 +191,7 @@ def _send_detection(tag_id, client_detected_at_ms, sample, state):
     classification = result.get("classification")
     if result.get("alarm_activated"):
         logger.warning(
-            f"Tag '{tag_id}' classified {classification} - activating alarm."
+            f"Tag classified {classification} - activating alarm."
         )
         timing_ms = _set_relay(True)
         # Only a successful GPIO command supplies a timestamp. Report it
@@ -199,7 +199,7 @@ def _send_detection(tag_id, client_detected_at_ms, sample, state):
         if event_id is not None and timing_ms is not None:
             _report_async(api_client.report_alarm_relay_timing, (event_id, timing_ms))
     else:
-        logger.info(f"Tag '{tag_id}' classified {classification} - no alarm action.")
+        logger.info(f"Tag classified {classification} - no alarm action.")
 
     if event_id is None:
         with _active_detections_lock:
@@ -257,7 +257,7 @@ def _sync_alarm_relay():
 
 
 def _handle_master_key_tap(uid):
-    logger.info(f"Master Key Card tapped: {uid}")
+    logger.info("Master key card tapped")
     result = api_client.deactivate_alarm(uid)
     if result is None:
         return

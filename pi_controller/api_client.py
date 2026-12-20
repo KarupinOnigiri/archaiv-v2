@@ -83,7 +83,7 @@ def record_detection(rfid_tag_scanned, client_detected_at_ms=None, rssi_dbm=None
 
     if response.status_code != 200:
         logger.error(
-            f"Recording detection for '{rfid_tag_scanned}' failed ({response.status_code}): {response.text}"
+            f"Recording detection failed ({response.status_code})"
         )
         return None
 
@@ -113,7 +113,7 @@ def report_rssi_peak(event_id, rssi_dbm):
 
     if response.status_code != 200:
         logger.error(
-            f"Reporting peak RSSI for event {event_id} failed ({response.status_code}): {response.text}"
+            f"Reporting peak RSSI for event {event_id} failed ({response.status_code})"
         )
         return None
 
@@ -143,13 +143,13 @@ def deactivate_alarm(rfid_id):
 
     if response.status_code == 404:
         logger.warning(
-            f"Card tapped ({rfid_id}) is not registered to an active Admin or In Charge account - alarm left active."
+            "Card tapped is not registered to an active Admin or In Charge account - alarm left active."
         )
         return None
 
     if response.status_code != 200:
         logger.error(
-            f"Deactivating alarm for card '{rfid_id}' failed ({response.status_code}): {response.text}"
+            f"Deactivating alarm failed ({response.status_code})"
         )
         return None
 
@@ -186,7 +186,7 @@ def report_alarm_relay_timing(event_id, alarm_relay_activated_at_ms):
 
     if response.status_code != 200:
         logger.error(
-            f"Reporting alarm-relay timing for event {event_id} failed ({response.status_code}): {response.text}"
+            f"Reporting alarm-relay timing for event {event_id} failed ({response.status_code})"
         )
         return None
 
@@ -215,7 +215,7 @@ def get_alarm_status():
 
     if response.status_code != 200:
         logger.error(
-            f"Polling alarm status failed ({response.status_code}): {response.text}"
+            f"Polling alarm status failed ({response.status_code})"
         )
         return None
 
