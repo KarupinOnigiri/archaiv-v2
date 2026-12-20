@@ -546,20 +546,20 @@
       {% set nav_counts = {
         "Approvals": (pending_approvals_count, "pending"),
         "Feedback": (open_feedback_count, "open"),
-        "Borrow & Return": (nav_overdue, "overdue"),
+        "Borrow & Return": (nav_borrowed, "currently borrowed"),
         "Reservations": (nav_scheduled, "scheduled tool" if nav_scheduled == 1 else "scheduled tools")
       } %}
       {% macro nav_name(label) -%}
         {% set count, description = nav_counts.get(label, (0, "")) -%}
-        {{ label }}{% if count %} · {{ "9+" if count > 9 else count }} {{ description }}{% endif %}
+        {{ label }}{% if count %} · {{ "9+" if count > 9 and label != "Borrow & Return" else count }} {{ description }}{% endif %}
       {%- endmacro %}
       {% macro tab_tooltip(label) -%}
         {{ nav_name(label) }} (Alt+Shift+{{ SIDEBAR_SHORTCUT_KEYS[label] }})
       {%- endmacro %}
       {% macro nav_badge(label) -%}
         {% set count, description = nav_counts.get(label, (0, "")) %}
-        {% if count or label in ("Borrow & Return", "Reservations", "Approvals") %}
-          <span class="nav-count{% if not count %} nav-count-empty{% endif %}" aria-hidden="true">{{ "9+" if count and count > 9 else count or 0 }}</span>
+        {% if count %}
+          <span class="nav-count" aria-hidden="true">{{ "9+" if count > 9 and label != "Borrow & Return" else count }}</span>
         {% endif %}
       {%- endmacro %}
       <!-- Boosted: clicking any link in here (Dashboard, Inventory, Members, ...)
@@ -668,7 +668,7 @@
             <span id="sidebar-monitoring-badge-collapsed" class="sidebar-collapsed-badge absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 text-[10px] font-semibold rounded-full items-center justify-center leading-none bg-error text-error-content animate-pulse {% if not active_alarm_count %}hidden{% endif %}">{{ "9+" if active_alarm_count > 9 else active_alarm_count }}</span>
           </span>
           <span class="sidebar-label whitespace-nowrap overflow-hidden">Monitoring</span>
-          <span class="nav-live" aria-label="Live alarm updates" title="Receiving alarm status updates">Live</span>
+          <span class="nav-live" aria-label="Reader connected" title="Recent RFID reader connection confirmed">Live</span>
           <span id="sidebar-monitoring-badge-expanded" class="sidebar-label ml-auto text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center shrink-0 bg-error text-error-content animate-pulse {% if not active_alarm_count %}hidden{% endif %}">{{ "9+" if active_alarm_count > 9 else active_alarm_count }}</span>
         </a>
         {% endif %}

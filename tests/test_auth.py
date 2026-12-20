@@ -611,17 +611,22 @@ def test_sidebar_reservation_badge_scoped_to_keeper(as_tool_keeper, conn, admin_
     assert 'href="/system"' not in html.split('<nav id="sidebar-nav"', 1)[1].split("</nav>", 1)[0]
 
 
-def test_sidebar_overdue_badge_ignores_returned_items(as_admin, conn, asset_id, member_id):
+def test_sidebar_borrowed_badge_ignores_returned_items(as_admin, conn, asset_id, member_id):
     client, _, _ = as_admin
     conn.execute(
         "INSERT INTO transactions (asset_id, member_id, due_date) VALUES (?, ?, datetime('now','-1 day'))",
         (asset_id, member_id),
     )
     conn.commit()
-    assert "1 overdue" in client.get("/assets").get_data(as_text=True)
+    assert "1 currently borrowed" in client.get("/assets").get_data(as_text=True)
+    conn.execute("UPDATE transactions SET due_date=datetime('now','+1 day')")
+    conn.commit()
+    assert "1 currently borrowed" in client.get("/assets").get_data(as_text=True)
     conn.execute("UPDATE transactions SET status='returned'")
     conn.commit()
-    assert "1 overdue" not in client.get("/assets").get_data(as_text=True)
+    html = client.get("/assets").get_data(as_text=True)
+    assert "currently borrowed" not in html.split('href="/transactions"', 1)[1].split("</a>", 1)[0]
+    assert 'class="nav-count" aria-hidden="true">0<' not in html
 
 
 def test_content_card_uses_dedicated_page_bg_not_base_100(as_admin):

@@ -1669,13 +1669,19 @@ function updateSidebarMonitoringBadge(count) {
   });
 }
 
-// Live means a recent successful alarm-status response, not a reader heartbeat.
-// The sidebar survives navigation even when HTMX replaces its links.
-let alarmFeedTimeout;
-function setAlarmFeedLive(live) {
-  clearTimeout(alarmFeedTimeout);
+// Only the listener can renew the reader connection, never a browser poll.
+let readerTimeout;
+function setReaderFreshness(milliseconds) {
+  clearTimeout(readerTimeout);
+  const ttl = Number(milliseconds);
+  const live = ttl > 0 && ttl <= 10000;
   document.getElementById('sidebar')?.toggleAttribute('data-alarm-feed-live', live);
-  if (live) alarmFeedTimeout = setTimeout(() => setAlarmFeedLive(false), 12000);
+  if (live) readerTimeout = setTimeout(() => setReaderFreshness(0), ttl);
+  else {
+    const time = document.getElementById('monitoring-refresh-time');
+    if (time) time.hidden = true;
+  }
+  return live;
 }
 
 async function pollGlobalAlarm() {
@@ -1684,10 +1690,10 @@ async function pollGlobalAlarm() {
 
   try {
     const res = await fetch('/api/v1/monitoring/alarm-status');
-    if (!res.ok) return setAlarmFeedLive(false);
+    if (!res.ok) return setReaderFreshness(0);
     const data = await res.json();
-    if (typeof data.active !== 'boolean') return setAlarmFeedLive(false);
-    setAlarmFeedLive(!data.active);
+    if (typeof data.active !== 'boolean') return setReaderFreshness(0);
+    setReaderFreshness(res.headers.get('X-RFID-Reader-TTL'));
 
     if (data.active) {
       if (!globalAlarmWasActive) globalAlarmDismissedForThisEpisode = false; // new episode
@@ -1717,7 +1723,7 @@ async function pollGlobalAlarm() {
       if (modal.open) modal.close();
     }
   } catch (err) {
-    setAlarmFeedLive(false);
+    setReaderFreshness(0);
   }
 }
 

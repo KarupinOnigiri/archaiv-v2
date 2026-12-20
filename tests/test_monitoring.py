@@ -1179,3 +1179,25 @@ def test_monitoring_date_quick_filter_uses_shared_soft_tint_highlight(as_admin, 
     assert "bg-primary/10" in body
     assert "text-primary" in body and "text-primary-content" not in body
     assert "'bg-primary'" not in body
+
+
+def test_live_requires_recent_authenticated_reader(as_admin, conn, monkeypatch):
+    from flask import current_app
+
+    enable_monitoring(conn)
+    client, _, _ = as_admin
+    monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
+    endpoint = "/api/v1/monitoring/alarm-status"
+    ttl = "X-RFID-Reader-TTL"
+    headers = {"X-RFID-Reader-Connected": "1"}
+    with client.application.app_context():
+        monkeypatch.setitem(current_app.extensions, "rfid_reader_deadline", 0)
+        assert client.get(endpoint, headers=headers).headers[ttl] == "0"
+        headers["X-RFID-Listener-Key"] = LISTENER_KEY
+        assert int(client.get(endpoint, headers=headers).headers[ttl]) > 0
+        assert int(client.get("/api/v1/monitoring/table").headers[ttl]) > 0
+        current_app.extensions["rfid_reader_deadline"] = 1
+        assert client.get(endpoint).headers[ttl] == "0"
+        client.get(endpoint, headers=headers)
+        headers["X-RFID-Reader-Connected"] = "0"
+        assert client.get(endpoint, headers=headers).headers[ttl] == "0"

@@ -14,7 +14,7 @@ import logging
 import socket
 import time
 
-from . import config, rcp_protocol
+from . import config, reader_state, rcp_protocol
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +75,7 @@ def read_tags(on_tag):
                 timeout=config.NET_PROBE_TIMEOUT_SECONDS,
             )
             sock.settimeout(_RECV_TIMEOUT_SECONDS)
+            reader_state.connected.set()
             logger.info("Connected - reading tags.")
             buffer = b""
             while True:
@@ -94,10 +95,11 @@ def read_tags(on_tag):
             logger.warning(
                 f"Lost connection to the RFID reader ({e}); retrying in 3s..."
             )
-            time.sleep(3)
         finally:
+            reader_state.connected.clear()
             if sock is not None:
                 try:
                     sock.close()
                 except OSError:
                     pass
+        time.sleep(3)

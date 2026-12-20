@@ -11,7 +11,7 @@ import requests
 import uuid
 import time
 
-from . import config
+from . import config, reader_state
 
 logger = logging.getLogger(__name__)
 
@@ -203,7 +203,12 @@ def get_alarm_status():
     by the software password-override rather than a Master Key Card tap."""
     url = f"{config.APP_BASE_URL}/api/v1/monitoring/alarm-status"
     try:
-        response = _session().get(url, timeout=_TIMEOUT_SECONDS)
+        options = {}
+        if config.RFID_LISTENER_KEY and not config.DRY_RUN:
+            headers = _headers()
+            headers["X-RFID-Reader-Connected"] = "1" if reader_state.connected.is_set() else "0"
+            options = {"headers": headers, "allow_redirects": False}
+        response = _session().get(url, timeout=_TIMEOUT_SECONDS, **options)
     except requests.RequestException as e:
         logger.error(f"Failed to reach {url}: {e}")
         return None

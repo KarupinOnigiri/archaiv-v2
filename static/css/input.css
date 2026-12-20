@@ -872,11 +872,6 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
 #sidebar.collapsed [href="/transactions"] .nav-count { background: #efa923; }
 #sidebar.collapsed [href="/reservations"] .nav-count { background: var(--nav-muted); }
 
-#sidebar:not(.collapsed) #sidebar-nav .nav-count-empty {
-  background: var(--nav-rule);
-  color: var(--nav-muted);
-}
-#sidebar.collapsed .nav-count-empty,
 #sidebar.collapsed [href="/reservations"] .nav-count,
 .nav-live { display: none; }
 

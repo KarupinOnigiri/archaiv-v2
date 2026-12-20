@@ -160,7 +160,7 @@
     <div class="flex flex-wrap justify-between items-start gap-x-4">
       {{ result_count('monitoring-table-container') }}
       <div class="mb-2 text-xs text-base-content/70 tabular-nums">
-        <span id="monitoring-refresh-time">Waiting for first refresh</span>
+        <span id="monitoring-refresh-time" hidden></span>
         <span id="monitoring-refresh-error" class="hidden ml-2 text-warning font-medium" role="status">Refresh failed. Showing the last available log.</span>
       </div>
     </div>
@@ -589,10 +589,14 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
   const error = document.getElementById('monitoring-refresh-error');
   const clock = new Intl.DateTimeFormat(undefined, { timeStyle: 'medium' });
 
+  let timeExpiry;
   function updateRefreshStatus(e) {
     if (e.detail.target !== container) return;
     error.classList.toggle('hidden', e.detail.successful);
-    if (e.detail.successful) {
+    clearTimeout(timeExpiry);
+    time.hidden = !setReaderFreshness(e.detail.successful && e.detail.xhr.getResponseHeader('X-RFID-Reader-TTL'));
+    if (!time.hidden) {
+      timeExpiry = setTimeout(() => { time.hidden = true; }, 3000);
       time.textContent = 'Last updated ' + clock.format(new Date());
     }
   }
@@ -645,7 +649,7 @@ document.body.addEventListener('monitoring-refreshed', syncMonitoringFilterUi);
     await refreshMonitoringTableOnly(true);
     if (left || top) container.querySelector('.monitoring-table-scroll')?.scrollTo(left, top);
   }
-  catch { error.classList.remove('hidden'); }
+  catch { setReaderFreshness(0); error.classList.remove('hidden'); }
   finally { tableBusy = false; }
 }, 1000);
 
@@ -660,6 +664,7 @@ function updateCounts(event) {
   document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
     if (!e.detail.elt.contains(view)) return;
     clearInterval(tableTimer);
+    clearTimeout(timeExpiry);
     document.body.removeEventListener('monitoringCounts', updateCounts);
     document.body.removeEventListener('htmx:afterRequest', updateRefreshStatus);
     document.removeEventListener('htmx:beforeCleanupElement', cleanup);

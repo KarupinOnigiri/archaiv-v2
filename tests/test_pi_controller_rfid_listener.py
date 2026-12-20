@@ -84,3 +84,26 @@ def test_first_detection_and_alarm_are_immediate_then_peak_is_reported(monkeypat
         assert peak_updates == [(71, -42.0)]
     finally:
         rfid_listener._active_detections.clear()
+
+
+def test_alarm_sync_reports_reader_connection_only_in_real_mode(monkeypatch):
+    from unittest.mock import Mock
+    from pi_controller import api_client, reader_state
+
+    session = Mock()
+    session.get.return_value.status_code = 200
+    session.get.return_value.json.return_value = {"active": False}
+    monkeypatch.setattr(api_client, "_session", lambda: session)
+    monkeypatch.setattr(api_client.config, "RFID_LISTENER_KEY", "test-key")
+    monkeypatch.setattr(api_client.config, "DRY_RUN", False)
+    for connected in (True, False):
+        monkeypatch.setattr(reader_state.connected, "is_set", lambda: connected)
+        assert api_client.get_alarm_status() is False
+        options = session.get.call_args.kwargs
+        assert options["headers"]["X-RFID-Reader-Connected"] == str(int(connected))
+        assert options["headers"]["X-RFID-Listener-Key"] == "test-key"
+        assert options["allow_redirects"] is False
+
+    monkeypatch.setattr(api_client.config, "DRY_RUN", True)
+    assert api_client.get_alarm_status() is False
+    assert "headers" not in session.get.call_args.kwargs

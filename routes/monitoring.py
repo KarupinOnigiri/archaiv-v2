@@ -11,7 +11,7 @@ import os
 import time
 from datetime import datetime
 
-from flask import Blueprint, jsonify, g, request, render_template, make_response
+from flask import Blueprint, current_app, jsonify, g, request, render_template, make_response
 from werkzeug.security import check_password_hash
 
 from database import get_db_connection, get_json_or_error
@@ -46,12 +46,24 @@ def _listener_key_error():
     presented_key = request.headers.get("X-RFID-Listener-Key")
     # compare_digest para constant-time ang comparison - parehas sa CSRF
     # token check sa auth_service.py, dili timing side-channel.
-    if not presented_key or not hmac.compare_digest(presented_key, configured_key):
+    if not presented_key or not hmac.compare_digest(presented_key.encode(), configured_key.encode()):
         return jsonify({"error": "Invalid or missing listener key"}), 401
     return None
 
 
 # # # PAGE-SUPPORTING (browser, htmx) ----------------------------------------
+
+
+# Single-process Waitress. Allow three missed 3s sync polls without DB writes.
+_READER_TIMEOUT = 10
+
+
+def _reader_status(response):
+    deadline = current_app.extensions.get("rfid_reader_deadline", 0)
+    remaining = max(0, int((deadline - time.monotonic()) * 1000))
+    response.headers["X-RFID-Reader-TTL"] = str(remaining)
+    response.cache_control.no_store = True
+    return response
 
 
 def get_monitoring_table_context(args):
@@ -86,7 +98,7 @@ def view_monitoring_table():
             response.headers["HX-Trigger"] = json.dumps({"monitoringCounts": counts})
         finally:
             conn.close()
-    return response
+    return _reader_status(response)
 
 
 @monitoring_bp.route("/monitoring/<int:id>/details-modal")
@@ -211,8 +223,15 @@ def view_alarm_status():
     finally:
         conn.close()
 
+    connected = request.headers.get("X-RFID-Reader-Connected")
+    if connected in ("0", "1") and _listener_key_error() is None:
+        current_app.extensions["rfid_reader_deadline"] = (
+            time.monotonic() + _READER_TIMEOUT if connected == "1" else 0
+        )
+
     if not status["active"]:
-        return jsonify({"active": False})
+        response = jsonify({"active": False})
+        return _reader_status(response) if staff else response
 
     event = status["event"] or {}
     payload = {
@@ -225,6 +244,7 @@ def view_alarm_status():
         payload["classification"] = event.get("classification")
         payload["rfid_tag_scanned"] = event.get("rfid_tag_scanned")
         payload["detected_at"] = event.get("detected_at")
+        return _reader_status(jsonify(payload))
     return jsonify(payload)
 
 

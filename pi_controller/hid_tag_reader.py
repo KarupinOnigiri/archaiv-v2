@@ -20,7 +20,7 @@ setup notes in this project's conversation history / thesis Chapter 3).
 import logging
 import time
 
-from . import config
+from . import config, reader_state
 
 logger = logging.getLogger(__name__)
 
@@ -143,6 +143,7 @@ def read_tags(on_tag):
             logger.info(f"Reading tags from '{device.name}' ({device.path})")
             device.grab()  # exclusive access - keystrokes don't also leak to a console/getty
             try:
+                reader_state.connected.set()
                 for event in device.read_loop():
                     if event.type != ecodes.EV_KEY or event.value != 1:  # key-down only
                         continue
@@ -157,6 +158,7 @@ def read_tags(on_tag):
                     if char:
                         buffer.append(char)
             finally:
+                reader_state.connected.clear()
                 try:
                     device.ungrab()
                 except OSError:
