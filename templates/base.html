@@ -33,9 +33,6 @@
       }
     } catch (e) {
     }
-    if (localStorage.getItem('sidebar-collapsed') === '1') {
-      document.documentElement.classList.add('sidebar-collapsed-init');
-    }
     (function () {
       var probe = document.createElement('div');
       probe.style.cssText = 'position:absolute;top:-9999px;width:100px;height:100px;overflow:scroll;';
@@ -116,8 +113,7 @@
   </script>
   <link rel="stylesheet" href="{{ asset_url('css/output.css') }}">
   <style>
-  #sidebar.collapsed,
-  html.sidebar-collapsed-init #sidebar {
+  #sidebar.collapsed {
     width: 4.25rem;
   }
   /* While collapsed, clicking anywhere on the rail expands it (see the
@@ -137,10 +133,7 @@
   }
   #sidebar.collapsed .sidebar-label,
   #sidebar.collapsed #sidebar-title,
-  #sidebar.collapsed #sidebar-title-dark,
-  html.sidebar-collapsed-init #sidebar .sidebar-label,
-  html.sidebar-collapsed-init #sidebar #sidebar-title,
-  html.sidebar-collapsed-init #sidebar #sidebar-title-dark {
+  #sidebar.collapsed #sidebar-title-dark {
     display: none;
   }
   /* Collapsed-rail count badges (Notifications/Approvals/Feedback): the
@@ -154,8 +147,7 @@
   .sidebar-collapsed-badge {
     display: none;
   }
-  #sidebar.collapsed .sidebar-collapsed-badge:not(.hidden),
-  html.sidebar-collapsed-init #sidebar .sidebar-collapsed-badge:not(.hidden) {
+  #sidebar.collapsed .sidebar-collapsed-badge:not(.hidden) {
     display: flex;
   }
   /* Hover affordance (Gemini-style panel-left-close/-open icon): the
@@ -566,8 +558,8 @@
       {%- endmacro %}
       {% macro nav_badge(label) -%}
         {% set count, description = nav_counts.get(label, (0, "")) %}
-        {% if count %}
-          <span class="nav-count" aria-hidden="true">{{ "9+" if count > 9 else count }}</span>
+        {% if count or label in ("Borrow & Return", "Reservations", "Approvals") %}
+          <span class="nav-count{% if not count %} nav-count-empty{% endif %}" aria-hidden="true">{{ "9+" if count and count > 9 else count or 0 }}</span>
         {% endif %}
       {%- endmacro %}
       <!-- Boosted: clicking any link in here (Dashboard, Inventory, Members, ...)
@@ -676,6 +668,7 @@
             <span id="sidebar-monitoring-badge-collapsed" class="sidebar-collapsed-badge absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 text-[10px] font-semibold rounded-full items-center justify-center leading-none bg-error text-error-content animate-pulse {% if not active_alarm_count %}hidden{% endif %}">{{ "9+" if active_alarm_count > 9 else active_alarm_count }}</span>
           </span>
           <span class="sidebar-label whitespace-nowrap overflow-hidden">Monitoring</span>
+          <span class="nav-live" aria-label="Live alarm updates" title="Receiving alarm status updates">Live</span>
           <span id="sidebar-monitoring-badge-expanded" class="sidebar-label ml-auto text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center shrink-0 bg-error text-error-content animate-pulse {% if not active_alarm_count %}hidden{% endif %}">{{ "9+" if active_alarm_count > 9 else active_alarm_count }}</span>
         </a>
         {% endif %}

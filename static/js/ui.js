@@ -51,13 +51,9 @@ function formatDateTime12h(raw, opts) {
     sidebar.classList.toggle('collapsed', collapsed);
     sidebar.setAttribute('aria-expanded', String(!collapsed));
     syncToggleState();
-    localStorage.setItem('sidebar-collapsed', collapsed ? '1' : '0');
   }
 
-  if (document.documentElement.classList.contains('sidebar-collapsed-init')) {
-    sidebar.classList.add('collapsed');
-    document.documentElement.classList.remove('sidebar-collapsed-init');
-  }
+  // A full page load starts expanded. Boosted navigation retains the current choice.
   sidebar.setAttribute('aria-expanded', String(!sidebar.classList.contains('collapsed')));
   syncToggleState();
 
@@ -1673,14 +1669,25 @@ function updateSidebarMonitoringBadge(count) {
   });
 }
 
+// Live means a recent successful alarm-status response, not a reader heartbeat.
+// The sidebar survives navigation even when HTMX replaces its links.
+let alarmFeedTimeout;
+function setAlarmFeedLive(live) {
+  clearTimeout(alarmFeedTimeout);
+  document.getElementById('sidebar')?.toggleAttribute('data-alarm-feed-live', live);
+  if (live) alarmFeedTimeout = setTimeout(() => setAlarmFeedLive(false), 12000);
+}
+
 async function pollGlobalAlarm() {
   const modal = document.getElementById('global-alarm-modal');
   if (!modal) return;
 
   try {
     const res = await fetch('/api/v1/monitoring/alarm-status');
-    if (!res.ok) return; // best-effort - a hiccup here shouldn't itself interrupt anyone
+    if (!res.ok) return setAlarmFeedLive(false);
     const data = await res.json();
+    if (typeof data.active !== 'boolean') return setAlarmFeedLive(false);
+    setAlarmFeedLive(!data.active);
 
     if (data.active) {
       if (!globalAlarmWasActive) globalAlarmDismissedForThisEpisode = false; // new episode
@@ -1710,7 +1717,7 @@ async function pollGlobalAlarm() {
       if (modal.open) modal.close();
     }
   } catch (err) {
-    // Network hiccup - next poll tries again, nothing to surface here.
+    setAlarmFeedLive(false);
   }
 }
 
