@@ -833,6 +833,16 @@ html[data-sidebar="light"] #sidebar-nav .sidebar-link .nav-count[data-overdue] {
   background: #2563eb;
   color: white;
 }
+/* Center the capital itself, including after a profile photo is removed. */
+:is(#sidebar-avatar, #dropdown-avatar, #account-modal-avatar) > span {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  letter-spacing: normal;
+  text-align: center;
+}
+#sidebar-avatar > span { font-size: .875rem; }
+#dropdown-avatar > span { font-size: 1.25rem; }
+#account-modal-avatar > span { font-size: 1.5rem; }
 .sidebar-profile-photo::after {
   content: "";
   position: absolute;
