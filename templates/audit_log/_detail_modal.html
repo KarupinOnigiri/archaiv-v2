@@ -20,23 +20,31 @@
     </div>
     <dl class="space-y-3 text-sm">
       <div>
-        <dt class="text-xs font-semibold text-base-content/50 tracking-wide">WHEN</dt>
+        <dt class="text-xs font-semibold text-base-content/70 tracking-wide">WHEN</dt>
         <dd id="audit-detail-when" class="mt-0.5"></dd>
       </div>
       <div>
-        <dt class="text-xs font-semibold text-base-content/50 tracking-wide">STAFF</dt>
+        <dt class="text-xs font-semibold text-base-content/70 tracking-wide">STAFF</dt>
         <dd id="audit-detail-staff" class="mt-0.5"></dd>
       </div>
       <div>
-        <dt class="text-xs font-semibold text-base-content/50 tracking-wide">ACTION</dt>
+        <dt class="text-xs font-semibold text-base-content/70 tracking-wide">ACTION</dt>
         <dd class="mt-0.5"><span id="audit-detail-action" class="inline-block px-2 py-0.5 rounded-full bg-base-200 text-xs"></span></dd>
       </div>
       <div>
-        <dt class="text-xs font-semibold text-base-content/50 tracking-wide">TARGET</dt>
+        <dt class="text-xs font-semibold text-base-content/70 tracking-wide">TARGET</dt>
         <dd id="audit-detail-target" class="mt-0.5"></dd>
       </div>
+      <div id="audit-compare" hidden>
+        <dt class="text-xs font-semibold tracking-wide">STOCK CHANGE</dt>
+        <dd class="flex items-center gap-3 mt-1 tabular-nums">
+          <span>Before <strong id="audit-before"></strong></span>
+          <span aria-hidden="true">→</span>
+          <span>After <strong id="audit-after"></strong></span>
+        </dd>
+      </div>
       <div>
-        <dt class="text-xs font-semibold text-base-content/50 tracking-wide">DETAILS</dt>
+        <dt class="text-xs font-semibold text-base-content/70 tracking-wide">DETAILS</dt>
         <dd id="audit-detail-details" class="mt-0.5 whitespace-pre-wrap break-words text-base-content/80"></dd>
       </div>
     </dl>
@@ -56,6 +64,11 @@ function openAuditLogDetail(rowEl) {
   document.getElementById('audit-detail-action').textContent = rowEl.dataset.action;
   document.getElementById('audit-detail-target').textContent = rowEl.dataset.target;
   document.getElementById('audit-detail-details').textContent = rowEl.dataset.details;
+  const change = rowEl.dataset.actionKey === 'adjusted_stock' &&
+    rowEl.dataset.details.match(/^(?:Added|Removed) \d+ unit\(s\) \((\d+) -> (\d+)\)/);
+  document.getElementById('audit-compare').hidden = !change;
+  document.getElementById('audit-before').textContent = change ? change[1] : '';
+  document.getElementById('audit-after').textContent = change ? change[2] : '';
   document.getElementById('audit-log-detail-modal').showModal();
 }
 </script>

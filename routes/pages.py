@@ -338,8 +338,20 @@ def audit_log_page():
         ).fetchall()
         conn.close()
 
+    # Match the log's staff scope even for the filter vocabulary.
+    conn = get_db_connection()
+    try:
+        scope = () if g.staff["role"] == "admin" else (g.staff["id"],)
+        where = "WHERE staff_id = ?" if scope else ""
+        action_options = [row[0] for row in conn.execute(
+            f"SELECT DISTINCT action FROM audit_log {where} ORDER BY action", scope
+        )]
+    finally:
+        conn.close()
+
     return render_template(
         "audit_log.html",
+        action_options=action_options,
         staff=g.staff,
         limit=limit,
         offset=offset,

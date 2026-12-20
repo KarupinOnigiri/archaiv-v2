@@ -46,7 +46,7 @@
                  hx-target="#audit-log-table-container"
                  hx-swap="innerHTML"
                  hx-indicator="#table-spinner"
-                 hx-include="#audit-until-filter, #audit-staff-filter"
+                 hx-include="#audit-until-filter, #audit-staff-filter, #audit-action-filter"
                  hx-vals='{"limit": {{ limit }}, "offset": 0}'>
           <div class="join-item flex items-center px-1.5 h-8 border-t border-b border-base-300 bg-base-100 text-base-content/40 text-sm" aria-hidden="true">&ndash;</div>
           <input type="date" id="audit-until-filter" name="until"
@@ -59,7 +59,7 @@
                  hx-target="#audit-log-table-container"
                  hx-swap="innerHTML"
                  hx-indicator="#table-spinner"
-                 hx-include="#audit-since-filter, #audit-staff-filter"
+                 hx-include="#audit-since-filter, #audit-staff-filter, #audit-action-filter"
                  hx-vals='{"limit": {{ limit }}, "offset": 0}'>
         </div>
 
@@ -77,7 +77,7 @@
                   hx-target="#audit-log-table-container"
                   hx-swap="innerHTML"
                   hx-indicator="#table-spinner"
-                  hx-include="#audit-since-filter, #audit-until-filter"
+                  hx-include="#audit-since-filter, #audit-until-filter, #audit-action-filter"
                   hx-vals='{"limit": {{ limit }}, "offset": 0}'>
             <option value="">All staff</option>
             {% for s in staff_options %}
@@ -87,6 +87,20 @@
         </div>
         {% endif %}
 
+        <select id="audit-action-filter" name="action" aria-label="Filter by action"
+                class="select select-bordered select-sm w-44" hx-get="/api/v1/audit-log/table"
+                hx-target="#audit-log-table-container" hx-indicator="#table-spinner"
+                hx-include="#audit-since-filter, #audit-until-filter, #audit-staff-filter"
+                hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+          <option value="">All actions</option>
+          {% set selected_action = request.args.get('action', '') %}
+          {% for action in action_options %}
+          <option value="{{ action }}" {% if action == selected_action %}selected{% endif %}>{{ action | humanize }}</option>
+          {% endfor %}
+          {% if selected_action and selected_action not in action_options %}
+          <option selected value="{{ selected_action }}">{{ selected_action | humanize }}</option>
+          {% endif %}
+        </select>
         <span id="table-spinner" class="htmx-indicator loading loading-spinner loading-sm text-primary"></span>
         {{ reset_filters('audit-clear-filters-btn', 'clearAllAuditFilters()', 'audit-clear-filters-count') }}
 
@@ -99,7 +113,7 @@
          hx-trigger="load"
          hx-target="#audit-log-table-container"
          hx-swap="innerHTML"
-         hx-include="#audit-since-filter, #audit-until-filter, #audit-staff-filter"
+         hx-include="#audit-since-filter, #audit-until-filter, #audit-staff-filter, #audit-action-filter"
          hx-vals='{"limit": {{ limit }}, "offset": {{ offset }} }'>
     </div>
   </div>
@@ -150,7 +164,7 @@ function refreshAuditLogTable() {
   const since = document.getElementById('audit-since-filter').value;
   const until = document.getElementById('audit-until-filter').value;
   const staffFilter = document.getElementById('audit-staff-filter');
-  const params = new URLSearchParams({ since, until });
+  const params = new URLSearchParams({ since, until, action: document.getElementById('audit-action-filter').value });
   if (staffFilter && staffFilter.value) params.set('staff_id', staffFilter.value);
   params.set('limit', (table && table.dataset.limit) || '{{ limit }}');
   params.set('offset', (table && table.dataset.offset) || '{{ offset }}');
@@ -166,7 +180,9 @@ function clearAllAuditFilters() {
   const since = document.getElementById('audit-since-filter').value;
   const until = document.getElementById('audit-until-filter').value;
   const staffFilter = document.getElementById('audit-staff-filter');
-  if (since === today && until === today && !staffFilter?.value) return;
+  const action = document.getElementById('audit-action-filter');
+  if (since === today && until === today && !staffFilter?.value && !action.value) return;
+  action.value = '';
   if (staffFilter) staffFilter.value = '';
   setAuditDatePreset('today');
 }
@@ -191,7 +207,7 @@ function updateAuditFilterUI() {
     document.getElementById('audit-staff-filter-clear-btn').disabled = !staffActive;
   }
 
-  const activeCount = (dateActive ? 1 : 0) + (staffActive ? 1 : 0);
+  const activeCount = (dateActive ? 1 : 0) + (staffActive ? 1 : 0) + Number(!!document.getElementById('audit-action-filter').value);
   const clearBtn = document.getElementById('audit-clear-filters-btn');
   clearBtn.classList.toggle('hidden', activeCount === 0);
   document.getElementById('audit-clear-filters-count').textContent = activeCount;
@@ -215,7 +231,7 @@ window.pageConfigRequestHandler = function (evt) {
     // Empty date bounds mean All time or an open-ended range.
     url.searchParams.set('since', document.getElementById('audit-since-filter').value);
     url.searchParams.set('until', document.getElementById('audit-until-filter').value);
-    ['staff_id', 'limit', 'offset'].forEach(function (key) {
+    ['action', 'staff_id', 'limit', 'offset'].forEach(function (key) {
       if (params[key] !== undefined && params[key] !== '') {
         url.searchParams.set(key, params[key]);
       } else {
