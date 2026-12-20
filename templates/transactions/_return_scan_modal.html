@@ -93,7 +93,7 @@
 
     <div class="modal-action">
       <span id="return-scan-selection" class="hidden mr-auto self-center text-sm font-medium text-base-content/70"
-            role="status"><span id="return-scan-count">0</span> selected</span>
+            role="status"><span id="return-scan-count">0 selected</span></span>
       <button type="button" id="return-scan-cancel-btn" class="btn btn-sm" onclick="this.closest('.modal').remove()">Cancel</button>
       <button type="button" id="return-scan-complete-btn" class="btn btn-primary btn-sm hidden" disabled
               onclick="returnScanComplete()">Complete Return</button>
@@ -298,6 +298,7 @@ async function returnScanAddItem() {
       if (!input.isConnected) return;
       if (res.status === 401) { showSessionTimeoutModal(); return; }
       if (!res.ok) {
+        renderScanMatch(card, null);
         errorEl.textContent = data.error || 'Asset not found.';
         if (data.code === 'verification_mismatch') {
           errorEl.textContent += ' Scan the tool’s barcode to try again.';
@@ -376,7 +377,8 @@ function returnScanSetCondition(transactionId, condition) {
 function renderReturnScanChecklist() {
   const list = document.getElementById('return-scan-cart-list');
   const count = ReturnScanState.checked.size;
-  document.getElementById('return-scan-count').textContent = count;
+  const remaining = ReturnScanState.loans.length - count;
+  document.getElementById('return-scan-count').textContent = count + ' selected · ' + remaining + ' left on loan';
   document.getElementById('return-scan-complete-btn').disabled = count === 0;
 
   list.innerHTML = '';
@@ -483,7 +485,8 @@ async function returnScanComplete() {
     const returned = data.returned.length;
     const skipped = data.skipped.length;
     const title = returned ? `Returned ${returned} item${returned === 1 ? '' : 's'}` : 'No items were returned';
-    const note = skipped ? `${skipped} item${skipped === 1 ? ' was' : 's were'} skipped. Check Borrow & Return.` : '';
+    const remaining = ReturnScanState.loans.length - returned;
+    const note = skipped ? `${skipped} item${skipped === 1 ? ' was' : 's were'} skipped. Check Borrow & Return.` : remaining ? remaining + ' left on loan at last check.' : 'All listed items returned.';
     showScanReceipt(dialog, title, ReturnScanState.memberName, note, skipped > 0);
     ReturnScanState = { checked: new Set(), conditions: new Map(), scanInProgress: false, membersLoaded: false };
     document.getElementById('return-scan-step-cart').classList.add('hidden');

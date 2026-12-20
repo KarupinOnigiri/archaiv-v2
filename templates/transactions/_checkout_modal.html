@@ -71,7 +71,7 @@
         <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
         Show available assets
       </button>
-      <h4 id="checkout-review-{{ client_id }}" class="text-sm font-semibold mt-1 mb-2">Review items</h4>
+      <h4 id="checkout-review-{{ client_id }}" class="text-sm font-semibold mt-1 mb-2">Review items <span class="table-secondary font-normal" data-role="loan-summary" role="status"></span></h4>
       <ul data-role="cart-list" aria-labelledby="checkout-review-{{ client_id }}" class="space-y-1 max-h-48 overflow-y-auto mb-3 empty:hidden">
         {% if resume_session %}
         {% for item in resume_session.cart_items %}

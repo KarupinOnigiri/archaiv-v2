@@ -2290,6 +2290,31 @@ window.Checkout = (function () {
     return dialog ? dialog.querySelector('[data-role="' + role + '"]') : null;
   }
 
+  // Server-backed carts resume on reload. Warn only about unsaved local progress.
+  window.addEventListener('beforeunload', event => {
+    for (const [id, cart] of state) {
+      if (cart.pendingAssetCode || cart.scanInProgress || cart.addsInFlight || cart.completing ||
+          (cart.sessionId && fieldOf(id, 'due-date-input')?.value)) {
+        event.preventDefault();
+        event.returnValue = true;
+        return;
+      }
+    }
+  });
+
+  function updateLoanSummary(id) {
+    const list = fieldOf(id, 'cart-list');
+    const summary = fieldOf(id, 'loan-summary');
+    if (!list || !summary) return;
+    const quantities = [...list.querySelectorAll('[data-cart-qty]')];
+    const units = quantities.reduce((sum, el) => sum + Number(el.textContent.slice(1)), 0);
+    const loans = list.children.length - quantities.length;
+    summary.textContent = [
+      loans ? loans + ' to return' : '',
+      units ? units + (units === 1 ? ' consumable unit' : ' consumable units') : ''
+    ].filter(Boolean).join(' · ');
+  }
+
   function cartItemCount(clientId) {
     const list = fieldOf(clientId, 'cart-list');
     return list ? list.children.length : 0;
@@ -2407,6 +2432,7 @@ window.Checkout = (function () {
         addsInFlight: 0,
       });
       syncQueuedScans(clientId);
+      updateLoanSummary(clientId);
     },
 
     // Soft cap so the dock tray (and the list of open sessions on the
@@ -2550,6 +2576,14 @@ window.Checkout = (function () {
           return;
         }
 
+        if (asset?.missing) {
+          input.value = '';
+          const error = fieldOf(clientId, 'item-error');
+          error.textContent = 'No matching asset. Check the barcode or RFID tag and scan again.';
+          error.classList.remove('hidden');
+          input.focus();
+          return;
+        }
         s.pendingAssetCode = value;
         input.value = '';
         renderScanMatch(card, asset, 'Matched asset');
@@ -2586,6 +2620,7 @@ window.Checkout = (function () {
     async _lookupScannedAsset(code) {
       try {
         const res = await fetch(`/api/v1/assets/barcode/${encodeURIComponent(code)}`);
+        if (res.status === 404) return {missing: true};
         return res.ok ? await res.json() : null;
       } catch {
         return null;
@@ -2625,6 +2660,7 @@ window.Checkout = (function () {
         // Use the server's confirmed quantity for an existing consumable row.
         const qtyEl = existing.querySelector('[data-cart-qty]');
         if (qtyEl) qtyEl.textContent = `x${data.quantity}`;
+        updateLoanSummary(clientId);
         flashHighlight(existing, 2000);
         document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
         return;
@@ -2764,7 +2800,12 @@ window.Checkout = (function () {
             errorEl.textContent += ' Scan the tool’s barcode to try again.';
           }
           errorEl.classList.remove('hidden');
-          if (data.code === 'already_in_cart') flashCartItem(clientId, data.item_id);
+          if (data.code === 'already_in_cart') {
+            renderScanMatch(fieldOf(clientId, 'scan-match'), data, 'Already in checkout · No change');
+            flashCartItem(clientId, data.item_id);
+          } else {
+            renderScanMatch(fieldOf(clientId, 'scan-match'), null);
+          }
           return false;
         }
 
@@ -2802,6 +2843,7 @@ window.Checkout = (function () {
           // refreshing the table underneath.
           const qtyEl = li.querySelector('[data-cart-qty]');
           if (qtyEl) qtyEl.textContent = `x${data.quantity}`;
+          updateLoanSummary(clientId);
           document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
           return;
         }
@@ -3092,6 +3134,7 @@ window.Checkout = (function () {
     },
 
     _updateCartCount(clientId) {
+      updateLoanSummary(clientId);
       const count = cartItemCount(clientId);
       fieldOf(clientId, 'cart-count').textContent = `${count} item${count === 1 ? '' : 's'}`;
       if (isMinimized(clientId)) updateDockLabel(clientId);
@@ -3203,6 +3246,7 @@ window.Checkout = (function () {
       fieldOf(clientId, 'pending-verify-hint')?.classList.add('hidden');
       renderScanMatch(fieldOf(clientId, 'scan-match'), null);
       fieldOf(clientId, 'cart-list').innerHTML = '';
+      fieldOf(clientId, 'loan-summary').textContent = '';
       fieldOf(clientId, 'cart-count').textContent = '0 items';
       fieldOf(clientId, 'member-barcode-label').textContent = '';
       fieldOf(clientId, 'due-date-input').value = '';
@@ -3309,7 +3353,11 @@ window.Checkout = (function () {
     requestClose(el) {
       const clientId = clientIdOf(el);
       const s = state.get(clientId);
-      const count = cartItemCount(clientId) + (s?.queuedScans || 0);
+      if (s?.scanInProgress || s?.addsInFlight || s?.completing) {
+        showToast('Wait for the current scan or checkout to finish.', 'info');
+        return;
+      }
+      const count = cartItemCount(clientId) + (s?.queuedScans || 0) + (s?.pendingAssetCode ? 1 : 0);
 
       if (isMinimized(clientId)) {
         const who = (s && s.memberFirstName) ? `${s.memberFirstName}'s checkout` : 'this checkout';
