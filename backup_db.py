@@ -9,6 +9,15 @@ Runs automatically every 30 min via services/backup_service.py; see DEPLOYMENT.m
 
 import os
 import sys
+import re
+import tempfile
+from contextlib import closing
+from pathlib import Path
+
+if __name__ == "__main__":
+    from dotenv import load_dotenv
+    load_dotenv(Path(__file__).with_name(".env"))
+
 from datetime import datetime
 
 # Sourced from database.py, not stdlib - a mismatched driver would silently produce an unencrypted backup.
@@ -25,55 +34,62 @@ DEFAULT_BACKUP_DIR = os.path.join(
 KEEP_LAST_N = 5
 
 
+BACKUP_NAME = re.compile(r"toolroom_\d{8}_\d{6}(?:_\d{6})?\.db")
+
+
+def _unlock(conn):
+    if DB_ENCRYPTION_KEY:
+        conn.execute(f"PRAGMA key = '{DB_ENCRYPTION_KEY}'")
+
+
+def verify_database(path):
+    """Open an existing database without creating it or starting the app."""
+    with closing(sqlite3.connect(Path(path).resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        _unlock(db)
+        if db.execute("PRAGMA integrity_check(1)").fetchone()[0] != "ok":
+            raise ValueError("Database integrity check failed")
+        if db.execute("PRAGMA foreign_key_check").fetchone():
+            raise ValueError("Broken database references")
+        for table in ("assets", "members", "staff", "transactions", "schema_migrations"):
+            db.execute(f"SELECT id FROM {table} LIMIT 0" if table != "schema_migrations"
+                       else "SELECT filename FROM schema_migrations LIMIT 0")
+
+
 def backup_database(backup_dir=DEFAULT_BACKUP_DIR, keep_last_n=KEEP_LAST_N):
-    if not os.path.exists(DB_PATH):
-        print(f"ERROR: database not found at {DB_PATH}")
-        sys.exit(1)
-
+    directory = Path(backup_dir)
     try:
-        os.makedirs(backup_dir, exist_ok=True)
-    except OSError as e:
-        # Usually means backup_dir is an unmounted USB drive on a Pi - fail loudly, don't skip silently.
-        print(f"ERROR: could not create/access backup directory {backup_dir}: {e}")
-        sys.exit(1)
-
-    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-    backup_path = os.path.join(backup_dir, f"toolroom_{timestamp}.db")
-
-    src = sqlite3.connect(DB_PATH)
-    dst = sqlite3.connect(backup_path)
-    try:
-        if DB_ENCRYPTION_KEY:
-            # Both src and dst need the key - one to read encrypted pages, the other to write them.
-            src.execute(f"PRAGMA key = '{DB_ENCRYPTION_KEY}'")
-            dst.execute(f"PRAGMA key = '{DB_ENCRYPTION_KEY}'")
-        with dst:
-            src.backup(dst)
-        print(f"Backup written to {backup_path}")
-    except Exception as e:
-        print(f"ERROR: backup failed: {e}")
-        # Don't leave a partial/corrupt file around looking like a valid backup.
-        if os.path.exists(backup_path):
-            os.remove(backup_path)
-        sys.exit(1)
-    finally:
-        src.close()
-        dst.close()
-
-    harden_backup_file(backup_path)
-    _prune_old_backups(backup_dir, keep_last_n)
+        if not Path(DB_PATH).is_file() or keep_last_n < 1:
+            raise ValueError("Missing source database or invalid retention count")
+        directory.mkdir(mode=0o700, parents=True, exist_ok=True)
+        target = directory / datetime.now().strftime("toolroom_%Y%m%d_%H%M%S_%f.db")
+        # Stage on the destination volume. Readers never see an unfinished backup.
+        with tempfile.TemporaryDirectory(dir=directory) as staging:
+            temp = Path(staging) / "snapshot.db"
+            with closing(sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=ro", uri=True)) as src, \
+                    closing(sqlite3.connect(str(temp))) as dst:
+                _unlock(src)
+                _unlock(dst)
+                src.backup(dst, pages=256)
+                dst.execute("PRAGMA journal_mode=DELETE")
+            verify_database(temp)
+            harden_backup_file(str(temp))
+            if target.exists():
+                raise FileExistsError("Backup name already exists")
+            os.replace(temp, target)
+        print(f"Backup written to {target}")
+        _prune_old_backups(directory, keep_last_n)
+        return target
+    except Exception as exc:
+        print(f"ERROR: backup failed ({type(exc).__name__})", file=sys.stderr)
+        raise SystemExit(1) from exc
 
 
 def _prune_old_backups(backup_dir, keep_last_n):
-    backups = sorted(
-        f
-        for f in os.listdir(backup_dir)
-        if f.startswith("toolroom_") and f.endswith(".db")
-    )
-    excess = len(backups) - keep_last_n
-    for old_file in backups[: max(excess, 0)]:
-        os.remove(os.path.join(backup_dir, old_file))
-        print(f"Pruned old backup: {old_file}")
+    backups = sorted(path for path in Path(backup_dir).iterdir()
+                     if BACKUP_NAME.fullmatch(path.name) and not path.is_symlink() and path.is_file())
+    for path in backups[:-keep_last_n]:
+        path.unlink()
+        print(f"Pruned old backup: {path.name}")
 
 
 if __name__ == "__main__":

@@ -125,7 +125,7 @@ _NOTIFY_PREF_COLUMNS = ("notify_due_soon", "notify_overdue", "notify_requests")
 ARCHIVE_PURGE_PRESETS_DAYS = [0, 7, 30, 180, 365]
 
 # Matches backup_database()'s filename format, the allowlist that keeps downloads to real backup files.
-_BACKUP_FILENAME_RE = re.compile(r"^toolroom_\d{8}_\d{6}\.db$")
+_BACKUP_FILENAME_RE = backup_db.BACKUP_NAME
 
 
 def _no_ctx(error_payload, status):
@@ -2569,10 +2569,15 @@ def list_backups():
         return []
     entries = []
     for name in os.listdir(backup_dir):
-        if not _BACKUP_FILENAME_RE.match(name):
+        if not _BACKUP_FILENAME_RE.fullmatch(name):
             continue
         path = os.path.join(backup_dir, name)
-        stat = os.stat(path)
+        if os.path.islink(path) or not os.path.isfile(path):
+            continue
+        try:
+            stat = os.stat(path)
+        except FileNotFoundError:
+            continue  # Concurrent retention cleanup.
         entries.append(
             {
                 "name": name,
@@ -2677,10 +2682,13 @@ def resolve_backup_path(filename):
     backup dir).
 
     Returns: (path, error_msg, status)."""
-    if not _BACKUP_FILENAME_RE.match(filename):
+    if not _BACKUP_FILENAME_RE.fullmatch(filename):
         return None, "Invalid backup filename", 400
 
-    path = os.path.realpath(os.path.join(backup_db.DEFAULT_BACKUP_DIR, filename))
+    candidate = os.path.join(backup_db.DEFAULT_BACKUP_DIR, filename)
+    if os.path.islink(candidate):
+        return None, "Backup not found", 404
+    path = os.path.realpath(candidate)
     backup_dir_real = os.path.realpath(backup_db.DEFAULT_BACKUP_DIR)
     # Belt-and-suspenders on the regex: confirms the resolved path actually lands inside the backup dir.
     if not path.startswith(backup_dir_real + os.sep) or not os.path.isfile(path):
