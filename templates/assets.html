@@ -132,28 +132,6 @@
         </button>
       </div>
 
-      <div id="status-filter-wrap" class="join rounded-lg transition-shadow {% if show_archived %}hidden{% endif %}" data-tooltip="Status">
-        <button type="button" id="status-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
-                onclick="clearStatusFilter()" aria-label="Clear status filter" data-tooltip="Clear status filter" disabled>
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-        </button>
-        <select id="status-filter" name="status"
-                aria-label="Filter by status"
-                class="select select-bordered select-sm join-item worklist-status-select"
-                hx-get="/api/v1/assets"
-                hx-trigger="change"
-                hx-target="#asset-table-container"
-                hx-swap="innerHTML"
-                hx-indicator="#table-spinner"
-                hx-include="#asset-search, #category-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
-                hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-          <option value="">Status</option>
-          {% for s in ["available", "borrowed", "reserved", "maintenance"] %}
-          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s | capitalize }}</option>
-          {% endfor %}
-        </select>
-      </div>
-
       {% call filter_disclosure("assets-extra-filters") %}
           <div id="category-filter-wrap" class="join rounded-lg transition-shadow" data-tooltip="Category"
                hx-get="/api/v1/categories/options"
@@ -266,6 +244,28 @@
                    hx-vals='{"limit": {{ limit }}, "offset": 0}'>
           </div>
       {% endcall %}
+
+      <div id="status-filter-wrap" class="join rounded-lg transition-shadow {% if show_archived %}hidden{% endif %}" data-tooltip="Status">
+        <button type="button" id="status-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
+                onclick="clearStatusFilter()" aria-label="Clear status filter" data-tooltip="Clear status filter" disabled>
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+        </button>
+        <select id="status-filter" name="status"
+                aria-label="Filter by status"
+                class="select select-bordered select-sm join-item worklist-status-select"
+                hx-get="/api/v1/assets"
+                hx-trigger="change"
+                hx-target="#asset-table-container"
+                hx-swap="innerHTML"
+                hx-indicator="#table-spinner"
+                hx-include="#asset-search, #category-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
+                hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+          <option value="">Status</option>
+          {% for s in ["available", "borrowed", "reserved", "maintenance"] %}
+          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s | capitalize }}</option>
+          {% endfor %}
+        </select>
+      </div>
 
       {{ reset_filters('clear-filters-btn', 'clearAllFilters()', 'clear-filters-count') }}
 
