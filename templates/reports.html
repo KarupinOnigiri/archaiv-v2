@@ -26,8 +26,9 @@
   <!-- Shared date range -->
   <div class="bg-base-100 rounded-xl border border-panel p-4">
     <div class="filter-toolbar-with-reset flex flex-wrap items-center gap-3">
-      <span class="text-xs font-semibold text-base-content/50 tracking-wide">DATE RANGE</span>
-      <div id="reports-date-presets" class="join rounded-lg" data-tooltip="Quick date range">
+      <span class="text-xs font-semibold text-base-content/70 tracking-wide">DATE RANGE</span>
+      <div id="reports-date-presets" class="join rounded-lg max-w-full overflow-x-auto whitespace-nowrap" data-tooltip="Quick date range">
+        <button type="button" id="reports-preset-7d" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors" onclick="setReportsDatePreset('7d')">Last 7 Days</button>
         <button type="button" id="reports-preset-week" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors" onclick="setReportsDatePreset('week')">This Week</button>
         <button type="button" id="reports-preset-month" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors" onclick="setReportsDatePreset('month')">This Month</button>
         <button type="button" id="reports-preset-30d" class="date-quick-btn join-item flex items-center px-3 h-8 border border-base-300 bg-base-100 text-sm text-base-content/70 hover:bg-base-200 hover:text-base-content transition-colors" onclick="setReportsDatePreset('30d')">Last 30 Days</button>
@@ -41,7 +42,7 @@
         <input type="date" id="reports-until-filter" aria-label="To date" data-tooltip="To" value="{{ until }}"
                class="input input-bordered input-sm join-item w-32" onchange="fetchAllReports()">
       </div>
-      <span class="text-xs text-base-content/40">Leave blank for all-time. Applies to every report below.</span>
+      <span id="report-period" role="status" class="text-xs text-base-content/70">Maintenance always shows the current schedule.</span>
       {{ reset_filters('reports-reset-filters-btn', 'clearReportsDateFilter()') }}
     </div>
   </div>
@@ -58,8 +59,8 @@
       <div id="reports-kpi-row" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div class="kpi-card relative overflow-hidden rounded-xl border border-panel p-5 flex items-start justify-between bg-gradient-to-br from-primary/10 via-base-100 to-base-100 transition-shadow hover:shadow-md">
           <div>
-            <p class="text-xs font-semibold text-base-content/50 tracking-wide">TOTAL CHECKOUTS</p>
-            <p id="kpi-total-checkouts" class="text-2xl font-bold mt-1">-</p>
+            <p class="text-xs font-semibold text-base-content/70 tracking-wide">TOTAL CHECKOUTS</p>
+            <p id="kpi-total-checkouts" class="text-2xl font-bold mt-1 tabular-nums">-</p>
           </div>
           <div class="w-10 h-10 rounded-full bg-gradient-to-br from-primary/30 to-primary/5 ring-1 ring-primary/20 flex items-center justify-center shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-primary" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
@@ -67,8 +68,8 @@
         </div>
         <div class="kpi-card relative overflow-hidden rounded-xl border border-panel p-5 flex items-start justify-between bg-gradient-to-br from-info/10 via-base-100 to-base-100 transition-shadow hover:shadow-md">
           <div>
-            <p class="text-xs font-semibold text-base-content/50 tracking-wide">ASSETS BORROWED</p>
-            <p id="kpi-unique-assets" class="text-2xl font-bold mt-1">-</p>
+            <p class="text-xs font-semibold text-base-content/70 tracking-wide">ASSETS BORROWED</p>
+            <p id="kpi-unique-assets" class="text-2xl font-bold mt-1 tabular-nums">-</p>
           </div>
           <div class="w-10 h-10 rounded-full bg-gradient-to-br from-info/30 to-info/5 ring-1 ring-info/20 flex items-center justify-center shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 8l-9-5-9 5 9 5 9-5z"/><path d="M3 8v8l9 5 9-5V8"/><path d="M12 13v8"/></svg>
@@ -76,8 +77,8 @@
         </div>
         <div class="kpi-card relative overflow-hidden rounded-xl border border-panel p-5 flex items-start justify-between bg-gradient-to-br from-success/10 via-base-100 to-base-100 transition-shadow hover:shadow-md">
           <div>
-            <p class="text-xs font-semibold text-base-content/50 tracking-wide">BORROWERS</p>
-            <p id="kpi-unique-borrowers" class="text-2xl font-bold mt-1">-</p>
+            <p class="text-xs font-semibold text-base-content/70 tracking-wide">BORROWERS</p>
+            <p id="kpi-unique-borrowers" class="text-2xl font-bold mt-1 tabular-nums">-</p>
           </div>
           <div class="w-10 h-10 rounded-full bg-gradient-to-br from-success/30 to-success/5 ring-1 ring-success/20 flex items-center justify-center shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-success" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87"/><path d="M16 3.13a4 4 0 010 7.75"/></svg>
@@ -85,8 +86,8 @@
         </div>
         <div class="kpi-card relative overflow-hidden rounded-xl border border-panel p-5 flex items-start justify-between bg-gradient-to-br from-warning/10 via-base-100 to-base-100 transition-shadow hover:shadow-md">
           <div>
-            <p class="text-xs font-semibold text-base-content/50 tracking-wide">OVERDUE RATE</p>
-            <p id="kpi-overdue-rate" class="text-2xl font-bold mt-1">-</p>
+            <p class="text-xs font-semibold text-base-content/70 tracking-wide">OVERDUE RATE</p>
+            <p id="kpi-overdue-rate" class="text-2xl font-bold mt-1 tabular-nums">-</p>
           </div>
           <div class="w-10 h-10 rounded-full bg-gradient-to-br from-warning/30 to-warning/5 ring-1 ring-warning/20 flex items-center justify-center shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-warning" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
@@ -94,8 +95,8 @@
         </div>
         <div class="kpi-card relative overflow-hidden rounded-xl border border-panel p-5 flex items-start justify-between bg-gradient-to-br from-error/10 via-base-100 to-base-100 transition-shadow hover:shadow-md">
           <div>
-            <p class="text-xs font-semibold text-base-content/50 tracking-wide">DAMAGE RATE</p>
-            <p id="kpi-damage-rate" class="text-2xl font-bold mt-1">-</p>
+            <p class="text-xs font-semibold text-base-content/70 tracking-wide">DAMAGE RATE</p>
+            <p id="kpi-damage-rate" class="text-2xl font-bold mt-1 tabular-nums">-</p>
           </div>
           <div class="w-10 h-10 rounded-full bg-gradient-to-br from-error/30 to-error/5 ring-1 ring-error/20 flex items-center justify-center shrink-0">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-error" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
@@ -410,7 +411,7 @@
     <p class="text-xs text-base-content/50 mb-4">Same date range as the page. Pick what to include.</p>
 
     <div class="flex items-center justify-between mb-2">
-      <span class="text-xs font-semibold text-base-content/50 tracking-wide">SECTIONS</span>
+      <span class="text-xs font-semibold text-base-content/70 tracking-wide">SECTIONS</span>
       <div class="flex gap-3 text-xs">
         <button type="button" class="link link-primary" onclick="setExportSectionsChecked(true)">All</button>
         <button type="button" class="link link-primary" onclick="setExportSectionsChecked(false)">None</button>
@@ -419,7 +420,7 @@
     <ul id="export-section-list" class="space-y-1 max-h-[35vh] overflow-y-auto pr-1 mb-4"></ul>
 
     <div class="mb-2">
-      <span class="text-xs font-semibold text-base-content/50 tracking-wide">FORMAT</span>
+      <span class="text-xs font-semibold text-base-content/70 tracking-wide">FORMAT</span>
     </div>
     <div class="join w-full mb-1">
       <input type="radio" name="export-format" id="export-format-xlsx" class="join-item btn btn-sm flex-1" aria-label="Excel (.xlsx)" value="xlsx" checked>
@@ -525,6 +526,8 @@ function renderBarChart(elId, rows, options) {
   el.innerHTML = `<div style="height: ${Math.max(160, rows.length * 32)}px"><canvas id="${elId}-canvas"></canvas></div>`;
   const canvas = document.getElementById(`${elId}-canvas`);
   const ctx2d = canvas.getContext('2d');
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', rows.map(row => label(row) + ' ' + value(row) + valueSuffix).join(', '));
   const barColor = themeColor(colorVar);
   const gridColor = themeColor('--color-base-300');
   const textColor = themeColor('--color-base-content');
@@ -575,7 +578,7 @@ function renderBarChart(elId, rows, options) {
           cornerRadius: 8,
           displayColors: false,
           callbacks: {
-            label: function (ctx) { return ctx.parsed.x + valueSuffix; },
+            label: function (ctx) { return ctx.parsed.x.toLocaleString() + valueSuffix; },
             afterLabel: sublabel ? function (ctx) { return sublabel(rows[ctx.dataIndex]); } : undefined,
           },
         },
@@ -587,7 +590,11 @@ function renderBarChart(elId, rows, options) {
           grid: { color: gridColor },
         },
         y: {
-          ticks: { color: textColor, autoSkip: false },
+          ticks: { color: textColor, autoSkip: false, callback(index) {
+            const name = String(this.getLabelForValue(index));
+            const max = this.chart.width < 460 ? 15 : 30;
+            return name.length > max ? name.slice(0, max - 1) + '…' : name;
+          } },
           grid: { display: false },
         },
       },
@@ -912,6 +919,7 @@ function reportQueryKey(id) {
 }
 
 function loadReportWidget(id) {
+  if (!validReportRange()) return Promise.resolve(false);
   if (!REPORTS_ROLE_WIDGETS.some((widget) => widget.id === id) || !REPORT_LOADERS[id]) {
     return Promise.resolve(false);
   }
@@ -924,17 +932,40 @@ function loadReportWidget(id) {
   const promise = REPORT_LOADERS[id](controller.signal);
   loads.set(id, { key, controller, promise });
   promise.then((loaded) => {
-    if (!loaded && loads.get(id)?.promise === promise) loads.delete(id);
+    if (loads.get(id)?.promise !== promise || controller.signal.aborted) return;
+    if (!loaded) { loads.delete(id); return; }
+    const widget = document.querySelector('#reports-widgets [data-widget-id="' + id + '"]');
+    if (!widget) return;
+    const stamp = document.createElement('time');
+    const now = new Date();
+    stamp.className = 'report-updated block text-xs text-base-content/70 tabular-nums mt-2';
+    stamp.dateTime = now.toISOString();
+    stamp.textContent = 'Updated ' + now.toLocaleString();
+    widget.querySelector('.report-updated')?.remove();
+    widget.append(stamp);
   });
   return promise;
 }
 
+function validReportRange() {
+  const since = document.getElementById('reports-since-filter').value;
+  const until = document.getElementById('reports-until-filter').value;
+  const invalid = Boolean(since && until && since > until);
+  const period = document.getElementById('report-period');
+  period.textContent = invalid ? 'Start date must come before or equal the end date. Previous results retained.' : 'Maintenance always shows the current schedule.';
+  period.classList.toggle('text-error', invalid);
+  document.getElementById('reports-export-btn').disabled = invalid;
+  return !invalid;
+}
+
 function fetchAllReports() {
   updateReportsDateFilterUI();
+  if (!validReportRange()) return;
   syncReportsDateUrl();
   for (const [id, load] of REPORT_LOADS) {
     if (load.key === reportQueryKey(id)) continue;
     load.controller.abort();
+    document.querySelector('[data-widget-id="' + id + '"] .report-updated')?.remove();
     REPORT_LOADS.delete(id);
     const elId = EXPORT_WIDGET_MAP[id]?.el;
     if (elId) {
@@ -996,6 +1027,11 @@ function setReportsDatePreset(which) {
   if (which === 'all') {
     since.value = '';
     until.value = '';
+  } else if (which === '7d') {
+    const start = new Date(today);
+    start.setDate(today.getDate() - 6);
+    since.value = formatDateLocal(start);
+    until.value = formatDateLocal(today);
   } else if (which === 'week') {
     const start = new Date(today);
     start.setDate(today.getDate() - today.getDay());
@@ -1030,7 +1066,10 @@ function updateReportsDateFilterUI() {
   const days30Start = new Date(Date.now() - 29 * 86400000);
   const todayStr = formatDateLocal(today);
 
+  const days7Start = new Date(today);
+  days7Start.setDate(today.getDate() - 6);
   const presetMatches = {
+    'reports-preset-7d': since.value === formatDateLocal(days7Start) && until.value === todayStr,
     'reports-preset-all': since.value === '' && until.value === '',
     'reports-preset-week': since.value === formatDateLocal(weekStart) && until.value === todayStr,
     'reports-preset-month': since.value === formatDateLocal(monthStart) && until.value === todayStr,
@@ -1041,6 +1080,7 @@ function updateReportsDateFilterUI() {
   // date-quick-btn convention now that this row uses the same markup.
   Object.keys(presetMatches).forEach(function (id) {
     const btn = document.getElementById(id);
+    btn.setAttribute('aria-pressed', String(presetMatches[id]));
     btn.classList.toggle('border-primary', presetMatches[id]);
     btn.classList.toggle('bg-primary/10', presetMatches[id]);
     btn.classList.toggle('text-primary', presetMatches[id]);
@@ -1198,6 +1238,7 @@ async function resetReportLayout() {
 var EXPORT_SCOPE = null; // null = every visible widget; an array = pre-scoped to specific widget id(s)
 
 function openExportModal(widgetIds) {
+  if (!validReportRange()) return;
   EXPORT_SCOPE = Array.isArray(widgetIds) && widgetIds.length ? widgetIds : null;
   const list = document.getElementById('export-section-list');
   const visibleIds = REPORTS_LAYOUT.filter((e) => e.visible).map((e) => e.widget_id);
@@ -1236,6 +1277,9 @@ async function runExport() {
   }
   const format = document.querySelector('input[name="export-format"]:checked').value;
   const btn = document.getElementById('export-confirm-btn');
+  if (btn.disabled) return;
+  const content = [...btn.childNodes];
+  btn.textContent = 'Preparing…';
   btn.disabled = true;
 
   try {
@@ -1252,10 +1296,12 @@ async function runExport() {
       window.location.href = '/api/v1/stats/export?' + params.toString();
     }
     document.getElementById('export-modal').close();
+    showToast(format === 'pdf' ? 'PDF prepared' : 'Download requested', 'success');
   } catch (err) {
     errEl.textContent = 'Export failed - check your connection and try again.';
     errEl.classList.remove('hidden');
   } finally {
+    btn.replaceChildren(...content);
     btn.disabled = false;
   }
 }
