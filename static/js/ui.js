@@ -1827,6 +1827,7 @@ async function pollGlobalAlarm() {
     }
   } catch (err) {
     setReaderFreshness(0);
+    document.dispatchEvent(new Event('archaiv-connection-error'));
   } finally {
     clearTimeout(timeout);
     globalAlarmPending = false;
@@ -3706,4 +3707,74 @@ function handleGlobalSearchKeydown(e) {
 document.addEventListener('click', function (e) {
   const wrap = document.getElementById('global-search-wrap');
   if (wrap && !wrap.contains(e.target)) closeGlobalSearch();
+});
+
+// A LAN installation can be online without internet access. Only check
+// the local health endpoint after a failure, and never replay a write.
+(function watchConnection() {
+  const warning = document.getElementById('connection-warning');
+  if (!warning) return;
+  const retry = warning.querySelector('button');
+  let timer;
+  let delay = 5000;
+  async function check() {
+    if (retry.disabled) return;
+    clearTimeout(timer);
+    if (document.hidden) {
+      timer = setTimeout(check, delay);
+      return;
+    }
+    retry.disabled = true;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
+    try {
+      const response = await fetch('/health', {cache: 'no-store', signal: controller.signal});
+      if (!response.ok || (await response.json()).status !== 'ok') throw new Error();
+      if (!warning.hidden) showToast('Connection restored. Check pending changes.', 'success');
+      warning.hidden = true;
+      delay = 5000;
+    } catch {
+      warning.hidden = false;
+      timer = setTimeout(check, delay);
+      delay = Math.min(60000, delay * 2);
+    } finally {
+      clearTimeout(timeout);
+      retry.disabled = false;
+    }
+  }
+  function onFailure() {
+    if (warning.hidden) check();
+  }
+  retry.addEventListener('click', check);
+  window.addEventListener('offline', onFailure);
+  window.addEventListener('online', check);
+  document.body.addEventListener('htmx:sendError', onFailure);
+  document.body.addEventListener('htmx:timeout', onFailure);
+  document.addEventListener('archaiv-connection-error', onFailure);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !warning.hidden) check();
+  });
+  if (!navigator.onLine) check();
+})();
+
+// Block repeat submissions before HTMX can queue a second write. Only
+// disable after serialization so submitter values remain intact.
+document.addEventListener('submit', event => {
+  if (event.target.matches('form[data-saving]')) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
+document.body.addEventListener('htmx:beforeSend', ({detail}) => {
+  const form = detail.elt;
+  if (!form.matches('form[hx-post],form[hx-put],form[hx-patch],form[hx-delete]')) return;
+  const buttons = [...form.elements].filter(el => el.type === 'submit' && !el.disabled);
+  form.dataset.saving = 'true';
+  form.setAttribute('aria-busy', 'true');
+  buttons.forEach(el => { el.disabled = true; });
+  detail.xhr.addEventListener('loadend', () => {
+    delete form.dataset.saving;
+    form.removeAttribute('aria-busy');
+    buttons.forEach(el => { el.disabled = false; });
+  }, {once: true});
 });

@@ -646,6 +646,7 @@ function isTypingTarget(el) {
 }
 
 function isModalOpen() {
+  if (document.getElementById('request-confirm-title') || document.getElementById('request-reason-title')) return true;
   const container = document.getElementById('modal-container');
   return !!(container && container.querySelector(':scope > .modal'));
 }

@@ -1436,3 +1436,25 @@ html[data-sidebar="light"] #sidebar[data-alarm-feed-live] .nav-live:has(+ #sideb
   #notifications-table-container [data-notification-id] { flex-wrap: wrap; gap: .5rem; }
   #notifications-table-container [data-notification-id] > a:first-of-type { min-width: min(16rem, 80%); }
 }
+
+#connection-warning {
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(35rem, calc(100vw - 2rem));
+  z-index: 210;
+}
+#connection-warning:not([hidden]) { display: flex; align-items: center; gap: .75rem; }
+form[data-saving] :is(button, input)[type="submit"] { cursor: progress; opacity: .65; }
+.system-card:focus-visible, #connection-warning button:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+#feedback-image-lightbox .modal-box { max-height: 85dvh; }
+#feedback-image-lightbox img { display: block; }
+#system-cat-data .system-card, .system-card p { overflow-wrap: anywhere; }
+#health-readings.htmx-request { opacity: .7; }
+@media (max-width: 64rem) {
+  #feedback-table-container [data-total-count] > div > .flex { flex-wrap: wrap; }
+  #feedback-table-container [data-total-count] > div > .flex > .min-w-0 { flex-basis: 16rem; }
+  #barcode-selected-count { margin-inline-start: 0; }
+}

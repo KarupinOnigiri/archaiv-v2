@@ -521,6 +521,7 @@ filterSystemCards('');
 // Plain digit keys, safe here since this page has no text input. Each card's
 // number is fixed regardless of role, so it stays learnable even as the visible set varies.
 function isModalOpen() {
+  if (document.getElementById('health-dialog')?.open) return true;
   const container = document.getElementById('modal-container');
   const globalContainer = document.getElementById('global-modal-container');
   return !!(
