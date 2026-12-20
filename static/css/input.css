@@ -561,8 +561,18 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
 
 /* Keep shared controls still when Status swaps with the wider date range. */
 #archived-toggle-label {
+  position: relative;
+  margin-inline-start: auto;
   width: 7.5rem;
   white-space: nowrap;
+}
+
+#archived-toggle-label::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: -.375rem;
+  height: 1.25rem;
+  border-inline-start: 1px solid var(--color-base-300);
 }
 
 @container (68rem <= width < 73rem) {
@@ -577,25 +587,18 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   }
 }
 
-/* Keep the panel anchor on the same line even when Status disappears. */
-@container (width < 38rem) {
-  #assets-card .filter-search {
-    width: calc(100% - 2.75rem);
-  }
-}
-
 @container (width < 53rem) {
   #assets-card .filter-disclosure-toggle[aria-expanded="true"] + #assets-extra-filters {
     display: grid;
     grid-auto-rows: 2rem;
-    grid-template-columns: minmax(0, 1fr) 17.5rem;
+    grid-template-columns: 17.5rem minmax(0, 1fr);
     gap: .5rem;
     justify-items: start;
     padding-inline: .5rem;
   }
 
-  #assets-card #category-filter-wrap { max-width: 100%; }
-  #assets-card #category-filter { min-width: 0; }
+  #assets-card #condition-filter-wrap { max-width: 100%; }
+  #assets-card #condition-filter { min-width: 0; }
 }
 
 .worklist-page {

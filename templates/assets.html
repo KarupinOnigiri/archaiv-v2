@@ -185,32 +185,27 @@
             </select>
           </div>
 
-          <label id="archived-toggle-label" data-tooltip="Toggle archived assets (`)" class="flex items-center gap-2 text-sm cursor-pointer select-none px-2.5 py-1 rounded-full transition-colors {% if show_archived %}text-warning font-semibold bg-warning/10{% else %}text-base-content/70{% endif %}">
-            <!-- --input-color driven directly on change, not just toggle-warning
-                 (see templates/staff/_feature_flags_modal.html's own comment for
-                 why) - this toggle's hx-get only swaps #asset-table-container,
-                 never this label/input itself, so the class Jinja renders here
-                 stays frozen at whatever show_archived was on the last full page
-                 load while the checkbox's own native checked state flips
-                 instantly on click - toggle-warning:checked wouldn't match once
-                 those two drift apart, leaving the knob gray even when now
-                 checked. Driving the CSS variable directly in onchange keeps it
-                 in sync with the actual state instead of the class. -->
-            <input type="checkbox" id="show-archived-toggle" name="show_archived"
-                   value="1"
-                   class="toggle toggle-sm"
-                   style="{% if show_archived %}--input-color: var(--color-warning);{% endif %}"
-                   {% if show_archived %}checked{% endif %}
-                   onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-warning)' : '')"
-                   hx-get="/api/v1/assets"
-                   hx-trigger="change"
-                   hx-target="#asset-table-container"
-                   hx-swap="innerHTML"
-                   hx-indicator="#table-spinner"
-                   hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #maintenance-due-filter"
-                   hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-            <span id="archived-toggle-text">Archived</span>
-          </label>
+          <div id="status-filter-wrap" class="join rounded-lg transition-shadow {% if show_archived %}hidden{% endif %}" data-tooltip="Status">
+            <button type="button" id="status-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
+                    onclick="clearStatusFilter()" aria-label="Clear status filter" data-tooltip="Clear status filter" disabled>
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
+            </button>
+            <select id="status-filter" name="status"
+                    aria-label="Filter by status"
+                    class="select select-bordered select-sm join-item worklist-status-select"
+                    hx-get="/api/v1/assets"
+                    hx-trigger="change"
+                    hx-target="#asset-table-container"
+                    hx-swap="innerHTML"
+                    hx-indicator="#table-spinner"
+                    hx-include="#asset-search, #category-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
+                    hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+              <option value="">Status</option>
+              {% for s in ["available", "borrowed", "reserved", "maintenance"] %}
+              <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s | capitalize }}</option>
+              {% endfor %}
+            </select>
+          </div>
 
           <div id="archived-date-filters" class="join rounded-lg transition-shadow {% if not show_archived %}hidden{% endif %}" data-tooltip="Deleted date range">
             <button type="button" id="date-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
@@ -243,29 +238,34 @@
                    hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #show-archived-toggle, #maintenance-due-filter"
                    hx-vals='{"limit": {{ limit }}, "offset": 0}'>
           </div>
-      {% endcall %}
 
-      <div id="status-filter-wrap" class="join rounded-lg transition-shadow {% if show_archived %}hidden{% endif %}" data-tooltip="Status">
-        <button type="button" id="status-filter-clear-btn" class="join-item flex items-center px-2.5 h-8 border border-base-300 bg-base-100 text-base-content/40 hover:text-base-content hover:bg-base-200 disabled:hover:bg-base-100 disabled:hover:text-base-content/40 disabled:cursor-default disabled:opacity-50 transition-colors"
-                onclick="clearStatusFilter()" aria-label="Clear status filter" data-tooltip="Clear status filter" disabled>
-          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-        </button>
-        <select id="status-filter" name="status"
-                aria-label="Filter by status"
-                class="select select-bordered select-sm join-item worklist-status-select"
-                hx-get="/api/v1/assets"
-                hx-trigger="change"
-                hx-target="#asset-table-container"
-                hx-swap="innerHTML"
-                hx-indicator="#table-spinner"
-                hx-include="#asset-search, #category-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #show-archived-toggle, #maintenance-due-filter"
-                hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-          <option value="">Status</option>
-          {% for s in ["available", "borrowed", "reserved", "maintenance"] %}
-          <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s | capitalize }}</option>
-          {% endfor %}
-        </select>
-      </div>
+          <label id="archived-toggle-label" data-tooltip="Toggle archived assets (`)" class="flex items-center gap-2 text-sm cursor-pointer select-none px-2.5 py-1 rounded-full transition-colors {% if show_archived %}text-warning font-semibold bg-warning/10{% else %}text-base-content/70{% endif %}">
+            <!-- --input-color driven directly on change, not just toggle-warning
+                 (see templates/staff/_feature_flags_modal.html's own comment for
+                 why) - this toggle's hx-get only swaps #asset-table-container,
+                 never this label/input itself, so the class Jinja renders here
+                 stays frozen at whatever show_archived was on the last full page
+                 load while the checkbox's own native checked state flips
+                 instantly on click - toggle-warning:checked wouldn't match once
+                 those two drift apart, leaving the knob gray even when now
+                 checked. Driving the CSS variable directly in onchange keeps it
+                 in sync with the actual state instead of the class. -->
+            <input type="checkbox" id="show-archived-toggle" name="show_archived"
+                   value="1"
+                   class="toggle toggle-sm"
+                   style="{% if show_archived %}--input-color: var(--color-warning);{% endif %}"
+                   {% if show_archived %}checked{% endif %}
+                   onchange="this.style.setProperty('--input-color', this.checked ? 'var(--color-warning)' : '')"
+                   hx-get="/api/v1/assets"
+                   hx-trigger="change"
+                   hx-target="#asset-table-container"
+                   hx-swap="innerHTML"
+                   hx-indicator="#table-spinner"
+                   hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #maintenance-due-filter"
+                   hx-vals='{"limit": {{ limit }}, "offset": 0}'>
+            <span id="archived-toggle-text">Archived</span>
+          </label>
+      {% endcall %}
 
       {{ reset_filters('clear-filters-btn', 'clearAllFilters()', 'clear-filters-count') }}
 
