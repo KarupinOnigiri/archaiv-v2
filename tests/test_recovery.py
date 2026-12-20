@@ -50,3 +50,31 @@ def test_reject_corrupt_or_empty(tmp_path):
         path.write_bytes(data)
         with pytest.raises((ValueError, database.sqlite3.Error)):
             backup_db.verify_database(path)
+
+
+def test_stage_snapshot_outside_instance(isolated, tmp_path, conn, asset_id):
+    from tools.recovery import prepare
+    root = tmp_path / "release"
+    photo = root / "static/uploads/assets/photo.png"
+    photo.parent.mkdir(parents=True)
+    photo.write_bytes(b"example")
+    (root / ".env").write_text("PRIVATE=example")
+    snapshot, restored = tmp_path / "snapshot", tmp_path / "restored"
+    prepare("snapshot", snapshot, root, backup_db, "123abc")
+    photo.write_bytes(b"edited")
+    conn.execute("UPDATE assets SET name='Later' WHERE id=?", (asset_id,))
+    conn.commit()
+    prepare("stage", restored, snapshot, backup_db)
+    assert (restored / "static/uploads/assets/photo.png").read_bytes() == b"example"
+    assert not (restored / ".env").exists()
+    db = database.sqlite3.connect(str(restored / "instance/toolroom.db"))
+    try:
+        assert db.execute("SELECT name FROM assets WHERE id=?", (asset_id,)).fetchone()[0] != "Later"
+    finally:
+        db.close()
+    with pytest.raises(ValueError):
+        prepare("stage", restored, snapshot, backup_db)
+    (snapshot / "instance/toolroom.db").write_bytes(b"damaged")
+    with pytest.raises(database.sqlite3.Error):
+        prepare("stage", tmp_path / "failed", snapshot, backup_db)
+    assert not (tmp_path / "failed").exists()
