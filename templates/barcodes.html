@@ -50,7 +50,7 @@
         Select all visible
       </label>
 
-      <span id="barcode-selected-count" class="text-xs text-base-content/50 ml-auto">0 selected</span>
+      <span id="barcode-selected-count" role="status" class="text-sm font-semibold text-primary ml-auto">0 selected</span>
 
       <button type="button" id="barcode-generate-btn" disabled data-tooltip="Generate labels (Alt+G)"
               onclick="BarcodeLabels.generate()"
@@ -198,7 +198,7 @@
         </div>
       </div>
       <button type="button" onclick="document.getElementById('barcode-preview-modal').close()" class="btn btn-sm">Close</button>
-      <button type="button" onclick="BarcodeLabels.previewPdf()" class="btn btn-primary btn-sm">Preview PDF</button>
+      <button type="button" id="barcode-preview-pdf" onclick="BarcodeLabels.previewPdf()" class="btn btn-primary btn-sm">Preview PDF</button>
     </div>
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
@@ -219,7 +219,7 @@
     <iframe id="barcode-pdf-preview-frame" class="flex-1 min-h-0 w-full rounded-lg border border-base-300 bg-base-200" title="Barcode labels PDF preview"></iframe>
     <div class="modal-action shrink-0">
       <button type="button" class="btn btn-sm" onclick="BarcodeLabels.closePdfPreview()">Back</button>
-      <button type="button" class="btn btn-primary btn-sm" onclick="BarcodeLabels.confirmDownload()">Download PDF</button>
+      <button type="button" class="btn btn-primary btn-sm" id="barcode-download" onclick="BarcodeLabels.confirmDownload()">Download PDF</button>
     </div>
   </div>
   <form method="dialog" class="modal-backdrop"><button>close</button></form>
@@ -277,11 +277,15 @@ var BarcodeLabels = (function () {
     // btn-primary marks the selected size, btn-outline the other two.
     Object.keys(LABEL_SIZE_PRESETS).forEach(function (s) {
       const btn = document.getElementById(`barcode-size-${s}`);
+      btn.setAttribute('aria-pressed', String(s === size));
       btn.classList.toggle('btn-primary', s === size);
       btn.classList.toggle('btn-outline', s !== size);
     });
     const sizeLabelEl = document.getElementById('barcode-preview-size-label');
-    if (sizeLabelEl) sizeLabelEl.textContent = LABEL_SIZE_TEXT[size];
+    const { cols, rows, cardW, cardH } = labelLayout();
+    const pages = Math.ceil(selectedCheckboxes().length / (cols * rows));
+    if (sizeLabelEl) sizeLabelEl.textContent = LABEL_SIZE_TEXT[size] + ' · ' + cardW + ' × ' + cardH +
+      ' mm · ' + pages + ' A4 ' + (pages === 1 ? 'page' : 'pages') + ' · Print at 100%';
   }
 
   function setTab(tab) {
@@ -330,6 +334,9 @@ var BarcodeLabels = (function () {
     const container = document.getElementById(activeTab === 'assets' ? 'barcode-list-assets' : 'barcode-list-members');
     const visibleBoxes = Array.from(container.querySelectorAll('.barcode-row:not(.hidden) .barcode-checkbox'));
     const allChecked = visibleBoxes.length > 0 && visibleBoxes.every(function (cb) { return cb.checked; });
+    const partial = !allChecked && visibleBoxes.some(cb => cb.checked);
+    document.getElementById('barcode-select-all').indeterminate = partial;
+    document.getElementById('barcode-select-all-' + activeTab + '-header').indeterminate = partial;
     document.getElementById('barcode-select-all').checked = allChecked;
     document.getElementById(`barcode-select-all-${activeTab}-header`).checked = allChecked;
   }
@@ -380,8 +387,11 @@ var BarcodeLabels = (function () {
   }
 
   function onCheck() {
-    const count = selectedCheckboxes().length;
-    document.getElementById('barcode-selected-count').textContent = `${count} selected`;
+    const selected = selectedCheckboxes();
+    const count = selected.length;
+    const assets = selected.filter(cb => cb.closest('#barcode-list-assets')).length;
+    document.getElementById('barcode-selected-count').textContent = count
+      ? count + ' selected · Assets ' + assets + ' · Members ' + (count - assets) : '0 selected';
     document.getElementById('barcode-generate-btn').disabled = count === 0;
     syncSelectAllState();
   }
@@ -421,6 +431,7 @@ var BarcodeLabels = (function () {
   }
 
   function generate() {
+    if (document.getElementById('barcode-preview-modal').open) return;
     const selected = selectedCheckboxes();
     if (selected.length === 0) return;
     document.getElementById('barcode-preview-count').textContent =
@@ -435,6 +446,26 @@ var BarcodeLabels = (function () {
   // Renders each barcode onto an offscreen canvas (jsPDF needs a raster image)
   // and lays them out across A4 pages. Returns the doc rather than saving it --
   // previewPdf() shows it first, confirmDownload() triggers the actual save.
+  function labelLayout(pageW = 210, pageH = 297) {
+    const { cardW, cardH } = LABEL_SIZE_PRESETS[selectedLabelSize] || LABEL_SIZE_PRESETS.regular;
+
+    // cutGuidePad* are fixed regardless of label size (scissor clearance, not
+    // content-dependent). gapX/gapY are exactly 2x the pad so neighboring cards'
+    // cut-guide lines land on the same position and overlap into one line.
+    const cutGuidePadTop = 3.5;
+    const cutGuidePadBottom = 3.25;
+    const cutGuidePadSide = 3.0;
+    const marginY = 8;
+    const gapX = cutGuidePadSide * 2;
+    const gapY = cutGuidePadTop + cutGuidePadBottom;
+    const cols = Math.max(1, Math.floor((pageW - 12 + gapX) / (cardW + gapX)));
+
+    const rows = Math.floor((pageH - 2 * marginY + gapY) / (cardH + gapY));
+    const marginX = (pageW - cols * cardW - (cols - 1) * gapX) / 2;
+    return { cardW, cardH, cutGuidePadTop, cutGuidePadBottom, cutGuidePadSide,
+             marginX, marginY, gapX, gapY, cols, rows };
+  }
+
   function buildPdfDoc() {
     const selected = selectedCheckboxes();
     if (selected.length === 0) return null;
@@ -445,19 +476,8 @@ var BarcodeLabels = (function () {
     const pageW = doc.internal.pageSize.getWidth();
     const pageH = doc.internal.pageSize.getHeight();
 
-    const { cardW, cardH } = LABEL_SIZE_PRESETS[selectedLabelSize] || LABEL_SIZE_PRESETS.regular;
-
-    // cutGuidePad* are fixed regardless of label size (scissor clearance, not
-    // content-dependent). gapX/gapY are exactly 2x the pad so neighboring cards'
-    // cut-guide lines land on the same position and overlap into one line.
-    const cutGuidePadTop = 3.5;
-    const cutGuidePadBottom = 3.25;
-    const cutGuidePadSide = 3.0;
-    const marginX = 6, marginY = 8;
-    const gapX = cutGuidePadSide * 2;
-    const gapY = cutGuidePadTop + cutGuidePadBottom;
-    const cols = Math.max(1, Math.floor((pageW - 2 * marginX + gapX) / (cardW + gapX)));
-
+    const { cardW, cardH, cutGuidePadTop, cutGuidePadBottom, cutGuidePadSide,
+            marginX, marginY, gapX, gapY, cols } = labelLayout(pageW, pageH);
     let col = 0, x = marginX, y = marginY;
 
     selected.forEach(function (cb) {
@@ -538,16 +558,29 @@ var BarcodeLabels = (function () {
 
   // Builds the PDF and shows it in an iframe first, so a cramped/sparse
   // layout is obvious before committing to a saved file.
-  function previewPdf() {
-    const doc = buildPdfDoc();
-    if (!doc) return;
-    pdfPreviewDoc = doc;
-    if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
-    pdfPreviewUrl = doc.output('bloburl');
-    document.getElementById('barcode-pdf-preview-frame').src = pdfPreviewUrl;
-    document.getElementById('barcode-pdf-preview-size-label').textContent =
-      `${LABEL_SIZE_TEXT[selectedLabelSize]} size`;
-    document.getElementById('barcode-pdf-preview-modal').showModal();
+  async function previewPdf() {
+    const button = document.getElementById('barcode-preview-pdf');
+    if (button.disabled || document.getElementById('barcode-pdf-preview-modal').open) return;
+    button.disabled = true;
+    button.textContent = 'Preparing…';
+    try {
+      await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      if (!document.getElementById('barcode-preview-modal')?.open) return;
+      const doc = buildPdfDoc();
+      if (!doc) return;
+      pdfPreviewDoc = doc;
+      if (pdfPreviewUrl) URL.revokeObjectURL(pdfPreviewUrl);
+      pdfPreviewUrl = doc.output('bloburl');
+      document.getElementById('barcode-pdf-preview-frame').src = pdfPreviewUrl;
+      document.getElementById('barcode-pdf-preview-size-label').textContent =
+        `${LABEL_SIZE_TEXT[selectedLabelSize]} size`;
+      document.getElementById('barcode-pdf-preview-modal').showModal();
+    } catch {
+      showToast('Unable to prepare PDF. Check your selection and try again.', 'error');
+    } finally {
+      button.disabled = false;
+      button.textContent = 'Preview PDF';
+    }
   }
 
   function closePdfPreview() {
@@ -557,7 +590,10 @@ var BarcodeLabels = (function () {
   // Saves the exact document previewPdf() already built, not a fresh render.
   // Filename carries the size so re-generating at a different size doesn't overwrite.
   function confirmDownload() {
-    if (!pdfPreviewDoc) return;
+    const button = document.getElementById('barcode-download');
+    if (!pdfPreviewDoc || button.disabled) return;
+    button.disabled = true;
+    setTimeout(() => { button.disabled = false; }, 1200);
     pdfPreviewDoc.save(`barcode-labels-${selectedLabelSize}.pdf`);
     logBarcodeAction('/api/v1/barcodes/log-download', { size: selectedLabelSize });
   }
