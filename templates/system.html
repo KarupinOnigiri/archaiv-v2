@@ -58,11 +58,11 @@
   {% set full_tooltip = tooltip ~ ' - ' ~ description %}
   {% if href %}
   <a href="{{ href }}" data-tooltip="{{ full_tooltip }}" data-tooltip-rail data-tooltip-show-expanded class="{{ base_classes }} cursor-pointer"
-     data-card-text="{{ (title ~ ' ' ~ description) | lower }}">
+     data-card-text="{{ (title ~ ' ' ~ description ~ ' ' ~ (summary|striptags) ~ (' enabled' if title == 'Alarm Settings' and alarm_enabled else ' disabled' if title == 'Alarm Settings' else '') ) | lower }}">
   {% else %}
   <div {% if manage_id %}id="{{ manage_id }}"{% endif %} data-tooltip="{{ full_tooltip }}" data-tooltip-rail data-tooltip-show-expanded role="button" tabindex="0"
        class="{{ base_classes }} cursor-pointer"
-       data-card-text="{{ (title ~ ' ' ~ description) | lower }}"
+       data-card-text="{{ (title ~ ' ' ~ description ~ ' ' ~ (summary|striptags) ~ (' enabled' if title == 'Alarm Settings' and alarm_enabled else ' disabled' if title == 'Alarm Settings' else '') ) | lower }}"
        hx-get="{{ hx_get }}" hx-target="{{ hx_target }}" hx-swap="innerHTML"
        onkeydown="if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.click(); }">
   {% endif %}
@@ -84,6 +84,7 @@
         </div>
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-base-content/20 group-hover:text-base-content/40 transition-colors shrink-0 mt-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
       </div>
+      <p class="text-sm text-base-content/70 mt-2">{{ description }}</p>
       {% if badge == 'password' %}
       <div class="mt-1.5">{{ badge_password() }}</div>
       {% elif badge == 'irreversible' %}
@@ -91,7 +92,11 @@
       {% endif %}
     </div>
     <div class="mt-4 pt-3 border-t border-base-200">
-      <p class="text-sm font-semibold {{ summary_class }}">{{ summary | safe }}</p>
+      <p class="text-sm font-semibold {{ summary_class }} break-words">
+        {% if title == 'Alarm Settings' %}
+        <span class="record-table-status {{ 'record-table-status-success' if alarm_enabled else 'record-table-status-warning' }}">{{ 'Enabled' if alarm_enabled else 'Disabled' }}</span>
+        {% else %}{{ summary | safe }}{% endif %}
+      </p>
     </div>
   {% if href %}</a>{% else %}</div>{% endif %}
   {% endmacro %}
@@ -359,6 +364,41 @@
 <script>
 // # # # Live search - mirrors base.html's Keyboard Shortcuts filterShortcuts,
 // same "whole category shows if the category name itself matches" idea. ---
+// Capture defaults after each settings dialog has initialized. Never retain passwords.
+(function trackSettingChanges() {
+  const search = document.getElementById('system-search-input');
+  function watch(event) {
+    const host = event.detail.target;
+    if (!search.isConnected || !['modal-container', 'global-modal-container'].includes(host?.id)) return;
+    const box = host.querySelector('.modal-box');
+    if (!box || box.querySelector('[data-unsaved]')) return;
+    const inputs = [...box.querySelectorAll('input:not([type=password]):not([type=hidden]):not([type=file]), select, textarea')];
+    if (!inputs.length) return;
+    const value = field => ['checkbox','radio'].includes(field.type) ? field.checked : field.value;
+    const defaults = inputs.map(value);
+    const cue = document.createElement('p');
+    cue.dataset.unsaved = '';
+    cue.className = 'text-xs font-semibold text-warning mt-1';
+    cue.setAttribute('role', 'status');
+    const header = box.querySelector('h3, h2');
+    if (header) header.after(cue);
+    else box.prepend(cue);
+    function update() {
+      const dirty = inputs.some((field, i) => value(field) !== defaults[i]);
+      cue.textContent = inputs.some(field => field.willValidate && !field.validity.valid)
+        ? 'Check the highlighted values before saving.' : dirty ? 'Unsaved changes' : '';
+    }
+    box.addEventListener('input', update);
+    box.addEventListener('change', update);
+  }
+  document.body.addEventListener('htmx:afterSettle', watch);
+  document.addEventListener('htmx:beforeCleanupElement', function cleanup(e) {
+    if (!e.detail.elt.contains(search)) return;
+    document.body.removeEventListener('htmx:afterSettle', watch);
+    document.removeEventListener('htmx:beforeCleanupElement', cleanup);
+  });
+})();
+
 function filterSystemCards(query) {
   const q = query.trim().toLowerCase();
   const wrap = document.getElementById('system-search-wrap');
