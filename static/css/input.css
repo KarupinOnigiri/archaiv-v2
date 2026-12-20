@@ -507,11 +507,12 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   gap: 1rem;
 }
 
-.dashboard-overview:has(.dashboard-maintenance) {
+.dashboard-overview:has(.dashboard-activity) {
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
 }
 
-.dashboard-maintenance {
+.dashboard-activity {
+  overflow-wrap: anywhere;
   align-self: stretch;
   contain: size;
   display: flex;
@@ -1484,4 +1485,18 @@ form[data-saving] :is(button, input)[type="submit"] { cursor: progress; opacity:
 @media (max-height: 48rem) {
   .modal-box:has([data-record-editor]) { max-height: 92dvh; }
   .modal-box .modal-action { margin-top: 1rem; }
+}
+
+.dashboard-layout { container: dashboard / inline-size; }
+.dashboard-maintenance { min-height: 0; max-height: 40rem; align-self: start; width: 100%; }
+.dashboard-panels:not(:has(.dashboard-maintenance)) > div { grid-column: span 6; }
+@container dashboard (max-width: 62rem) {
+  .dashboard-overview:has(.dashboard-activity) { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .dashboard-panels > .dashboard-maintenance { grid-column: 1 / -1; max-height: 20rem; }
+  .dashboard-panels > div { grid-column: span 6; }
+}
+@container dashboard (max-width: 44rem) {
+  .dashboard-overview:has(.dashboard-activity) { grid-template-columns: minmax(0, 1fr); }
+  .dashboard-activity { contain: none; max-height: 21rem; }
+  .dashboard-panels > div, .dashboard-panels:not(:has(.dashboard-maintenance)) > div { grid-column: 1 / -1; }
 }

@@ -6,7 +6,7 @@
      room for widgets beyond the bare minimum (e.g. Monitoring, below). The
      main grid's own cards still cap their height and scroll internally
      rather than stretching the whole page into one giant list. -->
-<div class="flex flex-col gap-6 pt-6 pr-[1.875rem] pb-6 pl-6">
+<div class="dashboard-layout flex flex-col gap-6 pt-6 pr-[1.875rem] pb-6 pl-6">
 
   <div class="dashboard-overview">
     <div class="dashboard-counts">
@@ -100,8 +100,49 @@
         </div>
       </section>
     </div>
+    {% if feature_flags.transactions %}
+    <section class="dashboard-activity bg-base-100 rounded-xl border border-panel p-4" aria-labelledby="dashboard-activity-heading">
+        <div class="flex items-center justify-between shrink-0 mb-3">
+          <h2 id="dashboard-activity-heading" class="font-semibold text-sm">Recent Activity</h2>
+          <a href="/transactions" class="text-xs text-primary font-medium hover:underline">View all</a>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-1">
+          {% for a in dash_recent_activity %}
+          <a href="/transactions?member_id={{ a.member_id }}&amp;open_transaction={{ a.transaction_id }}"
+             class="flex items-center gap-2 py-2 px-1.5 rounded-lg hover:bg-base-200/60 transition-colors">
+            {% if a.event_type == 'returned' %}
+            <span class="bg-success/10 text-success rounded-full w-8 h-8 flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><g transform="translate(-0.47,0)"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></g></svg>
+            </span>
+            {% else %}
+            <span class="bg-info/10 text-info rounded-full w-8 h-8 flex items-center justify-center shrink-0">
+              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
+            </span>
+            {% endif %}
+            <div class="min-w-0 flex-1">
+              <p class="text-sm leading-snug">
+                <span class="font-medium">{{ a.member_name }}</span>
+                {% if a.event_type == 'returned' %}returned{% else %}borrowed{% endif %}
+                <span class="font-medium">{{ a.asset_name }}</span>
+              </p>
+              <p class="text-xs table-secondary mt-0.5 dash-relative-time" data-timestamp="{{ a.event_time }}">{{ a.event_time }}</p>
+            </div>
+          </a>
+          {% else %}
+          <div class="h-full flex items-center justify-center text-sm text-base-content/50">
+            No activity yet.
+          </div>
+          {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <!-- Keep the maintenance and summary panels aligned at desktop widths. -->
+  <div class="dashboard-panels grid grid-cols-12 gap-5">
+
     {% if feature_flags.assets %}
-    <section class="dashboard-maintenance bg-base-100 rounded-xl border border-panel p-4" aria-labelledby="dashboard-maintenance-heading">
+    <section class="dashboard-maintenance col-span-5 min-w-0 flex flex-col bg-base-100 rounded-xl border border-panel p-6" aria-labelledby="dashboard-maintenance-heading">
       <div class="flex items-center justify-between shrink-0 mb-2">
         <h2 id="dashboard-maintenance-heading" class="font-semibold text-sm">Maintenance Due</h2>
         <a href="/assets?maintenance_due=1" aria-label="Maintenance Due" class="text-xs text-primary font-medium hover:underline">View all</a>
@@ -126,54 +167,6 @@
       </div>
     </section>
     {% endif %}
-  </div>
-
-  <!-- Keep the activity and summary panels aligned at desktop widths. -->
-  <div class="grid grid-cols-12 gap-5 h-[40rem]">
-
-    <!-- Recent Activity -->
-    <div class="col-span-5 h-[40rem]">
-      <div class="h-full bg-base-100 rounded-xl border border-panel p-6 flex flex-col">
-        <div class="flex items-center justify-between shrink-0 mb-3">
-          <h3 class="font-semibold text-sm">Recent Activity</h3>
-          <a href="/transactions" class="text-xs text-primary font-medium hover:underline">View all</a>
-        </div>
-        <div class="flex-1 min-h-0 overflow-y-auto -mx-1 px-1 space-y-1">
-          {% if not feature_flags.transactions %}
-          <div class="h-full flex items-center justify-center text-sm text-base-content/40 text-center px-4">
-            Borrow &amp; Return is currently disabled.
-          </div>
-          {% else %}
-          {% for a in dash_recent_activity %}
-          <a href="/transactions?member_id={{ a.member_id }}&amp;open_transaction={{ a.transaction_id }}"
-             class="flex items-center gap-3 py-2 px-1.5 rounded-lg hover:bg-base-200/60 transition-colors">
-            {% if a.event_type == 'returned' %}
-            <span class="bg-success/10 text-success rounded-full w-8 h-8 flex items-center justify-center shrink-0">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><g transform="translate(-0.47,0)"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></g></svg>
-            </span>
-            {% else %}
-            <span class="bg-info/10 text-info rounded-full w-8 h-8 flex items-center justify-center shrink-0">
-              <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 014-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 01-4 4H3"/></svg>
-            </span>
-            {% endif %}
-            <div class="min-w-0 flex-1">
-              <p class="text-sm truncate">
-                <span class="font-medium">{{ a.member_name }}</span>
-                {% if a.event_type == 'returned' %}returned{% else %}borrowed{% endif %}
-                <span class="font-medium">{{ a.asset_name }}</span>
-              </p>
-              <p class="text-xs text-base-content/40 mt-0.5 dash-relative-time" data-timestamp="{{ a.event_time }}">{{ a.event_time }}</p>
-            </div>
-          </a>
-          {% else %}
-          <div class="h-full flex items-center justify-center text-sm text-base-content/50">
-            No activity yet.
-          </div>
-          {% endfor %}
-          {% endif %}
-        </div>
-      </div>
-    </div>
 
     <!-- Asset status + Top borrowed -->
     <div class="col-span-4 h-[40rem] flex flex-col gap-5">
@@ -373,7 +366,7 @@
   {% set show_monitoring = staff and staff.role in ["admin", "in_charge", "tool_keeper"] and feature_flags.monitoring %}
   {% if show_online or show_monitoring %}
   <!-- Currently Online + Monitoring - a second, equal-height row rather than
-       stacking both under Recent Activity (that made column 1 far taller than
+       stacking both under Maintenance Due (that made column 1 far taller than
        the other two, and the row above needs to stay in sync across all 3
        columns). Whichever one is missing (role/feature-gated) lets the other
        take the full row instead of leaving a blank half. -->
