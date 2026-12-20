@@ -22,6 +22,15 @@ pages_bp = Blueprint("pages", __name__)
 def login_page():
     """GET - login form. Ang `next` param kay ma-validate para same-site
     relative path ra gyud, para dili ma-abuse as open-redirect."""
+    if request.cookies.get("session_token"):
+        from services.login_service import check_existing_session_conflict
+        conn = get_db_connection()
+        try:
+            blocked, _ = check_existing_session_conflict(conn, request.cookies["session_token"])
+        finally:
+            conn.close()
+        if blocked:
+            return render_template("_active_session.html")
     error = request.args.get("error")
     username = request.args.get("username", "")
     # Only a same-site relative path is ever honored (routes/auth.py re-checks

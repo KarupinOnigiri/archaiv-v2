@@ -10,7 +10,7 @@
         <p class="text-sm text-base-content/50 mt-1">Register a new trainee or trainer who can borrow tools.</p>
       </div>
       <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
-              onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
+              data-dismiss-editor onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
     </div>
 
     <div class="flex-1 overflow-y-auto min-h-0 pr-1 -mr-1">
@@ -20,7 +20,7 @@
          content below never jumps when an error appears. -->
     <div class="alert alert-error text-sm mb-4 py-2 {% if not error %}invisible{% endif %}">{{ error or '' }}</div>
 
-    <form id="add-member-form" hx-post="/api/v1/members/add" hx-target="#modal-container" hx-swap="innerHTML">
+    <form data-record-editor id="add-member-form" hx-post="/api/v1/members/add" hx-target="#modal-container" hx-swap="innerHTML">
       <div class="bg-base-200/50 rounded-xl p-5 space-y-4">
 
         <div class="grid grid-cols-3 gap-4">
@@ -107,7 +107,7 @@
           Clear form
         </button>
         <div class="flex gap-2">
-          <button type="button" class="btn" onclick="document.getElementById('modal-container').innerHTML=''">Cancel</button>
+          <button data-dismiss-editor type="button" class="btn" onclick="document.getElementById('modal-container').innerHTML=''">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Member</button>
         </div>
       </div>

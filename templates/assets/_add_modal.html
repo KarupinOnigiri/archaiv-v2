@@ -9,7 +9,7 @@
         <p class="text-sm text-base-content/50 mt-1">Register a new physical asset to the inventory.</p>
       </div>
       <button type="button" class="btn btn-ghost btn-xs h-6 min-h-0 px-2 font-mono text-[10px] font-bold tracking-wider border border-base-300 rounded-md hover:bg-base-200 hover:border-base-content/40 active:scale-95 transition-all shrink-0"
-              onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
+              data-dismiss-editor onclick="this.closest('.modal').remove()" aria-label="Close (Esc)" data-tooltip="Close (Esc)">ESC</button>
     </div>
 
     <div class="flex-1 overflow-y-auto min-h-0 pr-1 -mr-1">
@@ -17,7 +17,7 @@
     <!-- Always rendered, just invisible when empty - reserves the alert box's space so content doesn't jump. -->
     <div class="alert alert-error text-sm mb-4 py-2 {% if not error %}invisible{% endif %}">{{ error or '' }}</div>
 
-    <form id="add-asset-form" hx-post="/api/v1/assets/add" hx-target="#modal-container" hx-swap="innerHTML"
+    <form data-record-editor id="add-asset-form" hx-post="/api/v1/assets/add" hx-target="#modal-container" hx-swap="innerHTML"
           hx-encoding="multipart/form-data">
       <!-- 4:1 split keeps the image column (and its square dropzone) about the same size, so extra modal width goes to the field grid. -->
       <div class="grid grid-cols-4 gap-6">
@@ -206,7 +206,7 @@
           Clear Form
         </button>
         <div class="flex gap-2">
-          <button type="button" class="btn btn-outline" onclick="document.getElementById('modal-container').innerHTML=''">Cancel</button>
+          <button data-dismiss-editor type="button" class="btn btn-outline" onclick="document.getElementById('modal-container').innerHTML=''">Cancel</button>
           <button type="submit" class="btn btn-primary">Save Item</button>
         </div>
       </div>

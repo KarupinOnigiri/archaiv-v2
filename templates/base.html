@@ -2095,10 +2095,10 @@
     <div class="modal-box max-w-sm">
       <h3 class="font-bold text-lg mb-2">Session timed out</h3>
       <p class="text-sm text-base-content/70 mb-4">
-        You've been signed out due to inactivity. Redirecting to the login page in <span id="session-timeout-countdown">3</span>s&hellip;
+        Your session ended. Check any pending changes after signing in. Redirecting in <span id="session-timeout-countdown">3</span>s&hellip;
       </p>
       <div class="modal-action">
-        <button type="button" onclick="window.location.href='/login'" class="btn btn-primary">
+        <button type="button" onclick="returnToLogin()" class="btn btn-primary">
           Log in now
         </button>
       </div>

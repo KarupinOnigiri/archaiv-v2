@@ -1703,6 +1703,11 @@ function previewAccountToast() {
 
 const SESSION_TIMEOUT_REDIRECT_SECONDS = 3;
 
+function returnToLogin() {
+  // Only return to the page. Omit search terms and never replay a write.
+  location.replace('/login?next=' + encodeURIComponent(location.pathname));
+}
+
 function showSessionTimeoutModal() {
   const modal = document.getElementById('session-timeout-modal');
   // Guards against every other 401 handler on the page calling this --
@@ -1721,7 +1726,7 @@ function showSessionTimeoutModal() {
     if (countdownEl) countdownEl.textContent = String(Math.max(secondsLeft, 0));
     if (secondsLeft <= 0) {
       clearInterval(interval);
-      window.location.href = '/login';
+      returnToLogin();
     }
   }, 1000);
 }
@@ -2292,6 +2297,7 @@ window.Checkout = (function () {
 
   // Server-backed carts resume on reload. Warn only about unsaved local progress.
   window.addEventListener('beforeunload', event => {
+    if (document.getElementById('session-timeout-modal')?.open) return;
     for (const [id, cart] of state) {
       if (cart.pendingAssetCode || cart.scanInProgress || cart.addsInFlight || cart.completing ||
           (cart.sessionId && fieldOf(id, 'due-date-input')?.value)) {
@@ -3599,6 +3605,7 @@ document.addEventListener('keydown', function (e) {
   // session with scanned items) can opt in with data-close-guard="fnName"
   // to intercept Escape and decide for themselves whether it's safe to
   // close, rather than being force-removed from under them.
+  if (!canDismissRecord(topModal)) return;
   const guardFnName = topModal.dataset.closeGuard;
   if (guardFnName && typeof window[guardFnName] === 'function') {
     window[guardFnName]();
@@ -3854,4 +3861,61 @@ document.body.addEventListener('htmx:beforeSend', ({detail}) => {
     form.removeAttribute('aria-busy');
     buttons.forEach(el => { el.disabled = false; });
   }, {once: true});
+});
+
+// Keep draft fields in the original form only. Never store credentials or files.
+function canDismissRecord(modal) {
+  const form = modal.querySelector('form[data-record-editor]');
+  if (!form) return true;
+  if (form.dataset.saving) return false;
+  return !form.dataset.edited || window.confirm('Discard the changes you made to this record?');
+}
+document.addEventListener('click', event => {
+  const modal = event.target.closest('.modal-open');
+  if (!modal || (event.target !== modal && !event.target.closest('[data-dismiss-editor]'))) return;
+  if (!canDismissRecord(modal)) {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }
+}, true);
+document.addEventListener('input', event => {
+  const form = event.target.form;
+  if (!form?.matches('[data-record-editor]')) return;
+  form.dataset.edited = 'true';
+  form.querySelector('[data-validation-message]')?.remove();
+  form.querySelector('[aria-invalid=true]')?.removeAttribute('aria-invalid');
+});
+document.body.addEventListener('htmx:beforeSwap', ({detail}) => {
+  const form = detail.requestConfig?.elt;
+  if (!form?.matches('form[data-record-editor]')) return;
+  const {xhr} = detail;
+  let message;
+  if (xhr.status === 200 && xhr.responseText.includes('alert-error')) {
+    const template = document.createElement('template');
+    template.innerHTML = xhr.responseText;
+    message = template.content.querySelector('.alert-error:not(.invisible)')?.textContent.trim();
+  } else if ([400, 409, 422].includes(xhr.status)) {
+    try { message = JSON.parse(xhr.responseText).error; } catch { return; }
+  }
+  if (!message) return;
+  detail.shouldSwap = false;
+  detail.isError = false;
+  const fields = {rfid: 'rfid_id', barcode: 'barcode_id', serial: 'serial_code', phone: 'phone_number',
+    'first name': 'first_name', 'last name': 'last_name', 'asset name': 'name', quantity: 'quantity'};
+  const key = Object.keys(fields).find(word => message.toLowerCase().includes(word));
+  const field = form.elements.namedItem(fields[key]);
+  form.querySelector('[data-validation-message]')?.remove();
+  const note = document.createElement('p');
+  note.dataset.validationMessage = '';
+  note.className = 'text-error text-sm mt-1';
+  note.setAttribute('role', 'alert');
+  note.textContent = message;
+  if (field && field.type !== 'hidden') {
+    field.setAttribute('aria-invalid', 'true');
+    (field.closest('.join') || field).after(note);
+    field.focus();
+  } else {
+    form.prepend(note);
+  }
+  note.scrollIntoView({block: 'nearest'});
 });

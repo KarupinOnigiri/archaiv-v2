@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block content %}
+<main class="fixed inset-0 bg-base-200 flex items-center justify-center p-4">
+  <section class="w-full max-w-sm rounded-xl bg-base-100 p-6 shadow-xl" aria-labelledby="session-title">
+    <h1 id="session-title" class="text-xl font-bold">Already signed in</h1>
+    <p class="my-4 text-sm">This browser has an active ARCHAIV session. Signing out will end it in every tab of this browser.</p>
+    <a href="/" class="btn btn-primary w-full">Continue session</a>
+    <button id="switch-account" type="button" class="btn btn-outline w-full mt-3">Sign out and switch account</button>
+    <p id="switch-error" role="alert" class="text-sm text-error mt-2"></p>
+  </section>
+</main>
+<script>
+document.getElementById('switch-account').onclick = async function () {
+  this.disabled = true;
+  try {
+    const res = await fetch('/api/v1/logout', {
+      method: 'POST', headers: {'X-CSRF-Token': document.querySelector('meta[name="csrf-token"]').content}
+    });
+    if (res.ok || res.status === 401 || res.status === 403) {
+      location.replace('/login');
+      return;
+    }
+    throw new Error();
+  } catch {
+    document.getElementById('switch-error').textContent = 'Could not confirm sign-out. Check your connection and try again.';
+    this.disabled = false;
+  }
+};
+</script>
+{% endblock %}

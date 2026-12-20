@@ -813,3 +813,19 @@ def test_sidebar_shared_dividers_and_responsive_rows():
     assert "border-color: var(--nav-rule)" in css
     assert "height: var(--nav-row)" in css and "--nav-row: clamp(" in css
     assert "#sidebar-nav .nav-footer" in css and "margin-top: auto" in css
+
+
+def test_switch_account_requires_valid_session_and_csrf(as_admin):
+    client, csrf, _ = as_admin
+    assert b'id="switch-account"' in client.get("/login").data
+    assert client.post("/api/v1/logout").status_code == 403
+    assert b'id="switch-account"' in client.get("/login").data
+    assert client.post("/api/v1/logout", headers={"X-CSRF-Token": csrf}).status_code == 200
+    assert b'id="username-field"' in client.get("/login").data
+
+
+def test_expired_cookie_allows_sign_in(as_admin, conn):
+    client, _, staff_id = as_admin
+    conn.execute("UPDATE sessions SET expires_at = '2000-01-01 00:00:00' WHERE staff_id = ?", (staff_id,))
+    conn.commit()
+    assert b'id="username-field"' in client.get("/login").data
