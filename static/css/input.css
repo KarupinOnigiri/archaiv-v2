@@ -682,8 +682,8 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   --nav-accent: #86afff;
   --nav-selected: #192944;
   --nav-rule: color-mix(in oklab, var(--color-base-content) 10%, transparent);
-  --nav-row: clamp(29px, 4.85dvh, 40px);
-  --nav-gap: clamp(1px, .35dvh, 4px);
+  --nav-row: clamp(29px, 3.8dvh, 32px);
+  --nav-gap: 2px;
   --nav-muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
 }
 
@@ -693,7 +693,8 @@ html[data-sidebar="light"] #sidebar {
 }
 
 #sidebar-header {
-  height: clamp(60px, 9dvh, 80px);
+  height: 3.5rem;
+  padding-inline: 1.125rem .625rem;
   overflow: hidden;
 }
 
@@ -703,6 +704,9 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
   color: #f2f4fa;
 }
 
+#sidebar-header img { width: 2rem; height: 2rem; }
+#sidebar-title { margin-left: .75rem; font-size: 1rem; }
+#sidebar-toggle svg { width: .875rem; height: .875rem; }
 #sidebar-toggle { color: var(--nav-muted); }
 #sidebar-toggle:hover { color: var(--color-base-content); }
 
@@ -710,6 +714,7 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
   display: flex;
   flex-direction: column;
   gap: var(--nav-gap);
+  padding-inline: .625rem;
   min-height: 0;
   scrollbar-width: thin;
   scrollbar-color: var(--nav-rule) transparent;
@@ -719,16 +724,16 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
   position: relative;
   flex: none;
   height: var(--nav-row);
-  gap: .5rem;
-  padding-inline: .75rem .5rem;
-  font-size: .84375rem;
+  gap: .375rem;
+  padding-inline: .5rem;
+  font-size: .75rem;
   color: var(--color-base-content);
   border-radius: .5rem;
 }
 
 #sidebar-nav .sidebar-link svg {
-  width: 1.0625rem;
-  height: 1.0625rem;
+  width: .875rem;
+  height: .875rem;
   stroke-width: 1.7;
   opacity: .83;
 }
@@ -743,9 +748,9 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
 
 #sidebar-nav .nav-group-label {
   flex: none;
-  height: clamp(26px, 5dvh, 46px);
-  margin-top: var(--nav-gap);
-  padding-bottom: .35rem;
+  height: 1.875rem;
+  margin-top: .375rem;
+  padding: 0 .625rem .25rem;
   border-color: var(--nav-rule);
 }
 
@@ -755,7 +760,7 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
 }
 
 #sidebar-nav .nav-group-label p {
-  font-size: .625rem;
+  font-size: .5625rem;
   font-weight: 600;
   letter-spacing: .1em;
   color: var(--nav-muted);
@@ -763,7 +768,7 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
 
 #sidebar-nav .nav-footer {
   margin-top: auto;
-  height: clamp(10px, 2dvh, 22px);
+  height: .75rem;
 }
 
 #sidebar-nav .nav-footer p {
@@ -776,10 +781,10 @@ html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
   display: grid;
   place-items: center;
   flex: none;
-  min-width: 1.125rem;
-  height: 1.125rem;
+  min-width: 1rem;
+  height: 1rem;
   padding-inline: .1875rem;
-  font-size: .6875rem;
+  font-size: .625rem;
   font-weight: 650;
   border-radius: 1rem;
   background: #2463dd;
@@ -796,9 +801,13 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
   color: var(--color-base-content);
 }
 
+#sidebar-account { padding: .625rem; }
+#account-menu-trigger > svg { width: 1rem; height: 1rem; }
+#account-menu-trigger .sidebar-label > span:first-child { font-size: .75rem; }
+#account-menu-trigger .sidebar-label > span:last-child { font-size: .625rem; }
 #account-menu-trigger {
-  height: 3.375rem;
-  padding: .5rem .375rem;
+  height: 2.875rem;
+  padding: .375rem .25rem;
   white-space: nowrap;
   overflow: hidden;
   border: 1px solid var(--nav-rule);
@@ -813,8 +822,9 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
   flex: none;
 }
 #sidebar-avatar {
-  width: 1.875rem;
-  height: 1.875rem;
+  width: 1.625rem;
+  height: 1.625rem;
+  font-size: .75rem;
   background: #2563eb;
   color: white;
 }
@@ -849,11 +859,11 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
 }
 #sidebar.collapsed .nav-count {
   position: absolute;
-  inset-inline-start: 1.65rem;
-  top: .3rem;
+  inset-inline-start: 1.375rem;
+  top: .25rem;
   min-width: 0;
-  width: .45rem;
-  height: .45rem;
+  width: .375rem;
+  height: .375rem;
   font-size: 0;
   padding: 0;
   background: #4885ff;
@@ -875,7 +885,7 @@ html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { colo
   align-items: center;
   gap: .25rem;
   margin-inline-start: auto;
-  font-size: .6875rem;
+  font-size: .625rem;
   font-weight: 600;
   color: #50e191;
 }
@@ -884,16 +894,16 @@ html[data-sidebar="light"] #sidebar[data-alarm-feed-live] .nav-live:has(+ #sideb
 }
 .nav-live::before {
   content: "";
-  width: .45rem;
-  height: .45rem;
+  width: .375rem;
+  height: .375rem;
   background: #18c76a;
   border-radius: 50%;
   box-shadow: 0 0 0 2px #18c76a22;
 }
 #sidebar.collapsed[data-alarm-feed-live] .nav-live:has(+ #sidebar-monitoring-badge-expanded.hidden) {
   position: absolute;
-  inset-inline-start: 1.65rem;
-  top: .3rem;
+  inset-inline-start: 1.375rem;
+  top: .25rem;
   font-size: 0;
   gap: 0;
 }
@@ -914,7 +924,7 @@ html[data-sidebar="light"] #sidebar[data-alarm-feed-live] .nav-live:has(+ #sideb
 #sidebar-nav .sidebar-link-active::before {
   content: "";
   position: absolute;
-  inset-inline-start: -.75rem;
+  inset-inline-start: -.625rem;
   height: 60%;
   width: .1875rem;
   background: currentColor;
