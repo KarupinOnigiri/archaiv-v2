@@ -2830,7 +2830,7 @@ window.Checkout = (function () {
         if (window.OfflineQueue && window.OfflineQueue.isOfflineQueuedError(err)) {
           return false;
         }
-        errorEl.textContent = 'Network error - check your connection and try again.';
+        errorEl.textContent = err.scanNotSaved ? err.message : 'Scan not confirmed. Check the cart before scanning again.';
         errorEl.classList.remove('hidden');
         return false;
       } finally {

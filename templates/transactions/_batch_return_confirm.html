@@ -97,10 +97,8 @@ async function submitBatchReturn(transactionIds) {
       },
       {
         label: `returning ${transactionIds.length} asset(s)`,
-        onSuccess: async (queuedRes) => {
+        onSuccess: (queuedRes) => {
           if (!queuedRes.ok) return;
-          const queuedData = await queuedRes.json();
-          showToast(queuedData.message || 'Assets returned successfully', 'success');
           if (typeof clearTxnSelection === 'function') clearTxnSelection();
           document.body.dispatchEvent(new Event('transactions-refreshed', { bubbles: true }));
           document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
@@ -118,7 +116,7 @@ async function submitBatchReturn(transactionIds) {
     }
 
     modal.remove();
-    showToast(data.message || 'Assets returned successfully', 'success');
+    showToast(data.message || 'Assets returned successfully', data.skipped?.length ? 'warning' : 'success');
     if (typeof clearTxnSelection === 'function') clearTxnSelection();
     document.body.dispatchEvent(new Event('transactions-refreshed', { bubbles: true }));
     document.body.dispatchEvent(new Event('assets-refreshed', { bubbles: true }));
@@ -135,7 +133,7 @@ async function submitBatchReturn(transactionIds) {
       showSessionTimeoutModal();
       return;
     }
-    errorEl.textContent = "Network error - check your connection and try again.";
+    errorEl.textContent = err.scanNotSaved ? err.message : "Return not confirmed. Check Borrow & Return before retrying.";
     errorEl.classList.remove('invisible');
     btn.disabled = false;
     btn.classList.remove('btn-disabled');

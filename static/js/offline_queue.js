@@ -36,7 +36,8 @@
   function loadQueue() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
+      var items = raw ? JSON.parse(raw) : [];
+      return Array.isArray(items) ? items : [];
     } catch (err) {
       return [];
     }
@@ -102,7 +103,11 @@
     };
     var items = loadQueue();
     items.push(item);
-    if (!saveQueue(items)) return new Error('The offline scan could not be stored.');
+    if (!saveQueue(items)) {
+      var error = new Error('Scan not saved. Reconnect and check the cart or loan before trying again.');
+      error.scanNotSaved = true;
+      return error;
+    }
     if (typeof meta.onSuccess === 'function') {
       pendingCallbacks[id] = meta.onSuccess;
     }
@@ -166,29 +171,49 @@
           // Either it worked, or the server has a definitive (non-retryable)
           // answer for it now (e.g. the cart/session it targeted no longer
           // exists) - either way, stop retrying this item.
+          var batch = item.url === '/api/v1/transactions/batch-return';
+          var data = null;
+          if (checkout || (batch && res.ok)) {
+            data = await res.json().catch(function () { return {}; });
+          }
+          // A login page or truncated response is not proof that a write succeeded.
+          if (res.ok && ((checkout && !data?.item_id) ||
+              (batch && (!Array.isArray(data?.returned) || !Array.isArray(data?.skipped))))) {
+            throw new Error('Missing scan confirmation');
+          }
           var cb = pendingCallbacks[item.id];
           if (cb) {
             try { cb(res); } catch (cbErr) { /* UI callback errors shouldn't break draining the rest */ }
             delete pendingCallbacks[item.id];
           }
-          var data = checkout ? await res.json().catch(function () { return {}; }) : null;
           if (checkout) notifyCheckoutResult(item, scan, res, data);
-          if (res.ok) syncedCount++;
+          if (res.ok && batch && data.skipped.length) {
+            window.showToast?.(data.returned.length + ' returned, ' + data.skipped.length +
+              ' skipped. Check Borrow & Return before retrying.', 'warning');
+          } else if (res.ok) syncedCount++;
           else if (data?.code !== 'already_in_cart' && typeof window.showToast === 'function') {
-            window.showToast('Could not sync ' + item.label + ' (HTTP ' + res.status + '). Please check the scan.', 'error');
+            var next = res.status === 401 || res.status === 403
+              ? 'Sign in with the original account and check the cart or loan.'
+              : 'Check the cart or loan before scanning again.';
+            window.showToast('Could not sync ' + item.label + '. ' + next, 'error');
           }
           continue;
         }
         throw new Error('Server error ' + res.status);
       } catch (err) {
-        item.attempts++;
+        // Do not exhaust retries for an entire batch if the LAN drops mid-drain.
+        if (navigator.onLine === false) {
+          remaining.push(...items.slice(i));
+          break;
+        }
+        item.attempts = (item.attempts || 0) + 1;
         if (item.attempts >= MAX_RETRIES) {
           // Give up on this one - drop it rather than retry forever, and
           // say so, since it's otherwise a silent data-loss point.
           delete pendingCallbacks[item.id];
           if (checkout) notifyCheckoutResult(item, scan, null, {});
           if (typeof window.showToast === 'function') {
-            window.showToast('Could not sync ' + item.label + ' after several tries - please redo it.', 'error');
+            window.showToast('Could not sync ' + item.label + '. Check the cart or loan before scanning again.', 'error');
           }
           continue;
         }
