@@ -671,18 +671,207 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   }
 }
 
-#sidebar-nav .nav-group-label p,
 #dash-header-subtitle,
 #content-header > div:first-child a[href]:not(:hover),
 .page-heading > div > p {
   color: color-mix(in oklab, var(--color-base-content) 76%, var(--color-base-100));
 }
 
-#sidebar-nav .sidebar-link-active {
-  position: relative;
-  font-weight: 650;
+/* Sidebar links keep the same icon center in both navigation modes. */
+#sidebar {
+  --nav-accent: #86afff;
+  --nav-selected: #192944;
+  --nav-rule: color-mix(in oklab, var(--color-base-content) 10%, transparent);
+  --nav-row: clamp(29px, 4.85dvh, 40px);
+  --nav-gap: clamp(1px, .35dvh, 4px);
+  --nav-muted: color-mix(in oklab, var(--color-base-content) 70%, var(--color-base-100));
 }
 
+html[data-sidebar="light"] #sidebar {
+  --nav-accent: #105ab5;
+  --nav-selected: #e6f0ff;
+}
+
+#sidebar-header {
+  height: clamp(60px, 9dvh, 80px);
+  overflow: hidden;
+}
+
+html[data-sidebar="dark"] #sidebar:hover ~ #app-tooltip {
+  background: #27292f;
+  border-color: #383b43;
+  color: #f2f4fa;
+}
+
+#sidebar-toggle { color: var(--nav-muted); }
+#sidebar-toggle:hover { color: var(--color-base-content); }
+
+#sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: var(--nav-gap);
+  min-height: 0;
+  scrollbar-width: thin;
+  scrollbar-color: var(--nav-rule) transparent;
+}
+
+#sidebar-nav .sidebar-link {
+  position: relative;
+  flex: none;
+  height: var(--nav-row);
+  gap: .5rem;
+  padding-inline: .75rem .5rem;
+  font-size: .84375rem;
+  color: var(--color-base-content);
+  border-radius: .5rem;
+}
+
+#sidebar-nav .sidebar-link svg {
+  width: 1.0625rem;
+  height: 1.0625rem;
+  stroke-width: 1.7;
+  opacity: .83;
+}
+
+#sidebar-nav .sidebar-link-active {
+  color: var(--nav-accent);
+  background: var(--nav-selected);
+  font-weight: 600;
+}
+
+#sidebar-nav .sidebar-link-active svg { opacity: 1; }
+
+#sidebar-nav .nav-group-label {
+  flex: none;
+  height: clamp(26px, 5dvh, 46px);
+  margin-top: var(--nav-gap);
+  padding-bottom: .35rem;
+  border-color: var(--nav-rule);
+}
+
+#sidebar-nav .nav-group-label:first-child {
+  height: 1.375rem;
+  margin: 0;
+}
+
+#sidebar-nav .nav-group-label p {
+  font-size: .625rem;
+  font-weight: 600;
+  letter-spacing: .1em;
+  color: var(--nav-muted);
+}
+
+#sidebar-nav .nav-footer {
+  margin-top: auto;
+  height: clamp(10px, 2dvh, 22px);
+}
+
+#sidebar-nav .nav-footer p {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+#sidebar-nav .nav-count {
+  margin-inline-start: auto;
+  display: grid;
+  place-items: center;
+  flex: none;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding-inline: .1875rem;
+  font-size: .6875rem;
+  font-weight: 650;
+  border-radius: 1rem;
+  background: #2463dd;
+  color: white;
+}
+
+#sidebar-nav [href="/transactions"] .nav-count {
+  background: #ffbe3926;
+  color: #ffca68;
+}
+html[data-sidebar="light"] #sidebar-nav [href="/transactions"] .nav-count { color: #894500; }
+#sidebar-nav [href="/reservations"] .nav-count {
+  background: var(--nav-rule);
+  color: var(--color-base-content);
+}
+
+#account-menu-trigger {
+  min-height: 3.375rem;
+  padding: .5rem .4375rem;
+  border: 1px solid var(--nav-rule);
+  background: color-mix(in oklab, var(--color-base-content) 4%, var(--color-base-100));
+  border-radius: .75rem;
+}
+#account-menu-trigger:hover, #account-menu[open] #account-menu-trigger {
+  background: var(--color-base-200);
+}
+.sidebar-profile-photo {
+  position: relative;
+  flex: none;
+}
+#sidebar-avatar {
+  width: 1.875rem;
+  height: 1.875rem;
+  background: #2563eb;
+  color: white;
+}
+.sidebar-profile-photo::after {
+  content: "";
+  position: absolute;
+  right: -.0625rem;
+  bottom: -.0625rem;
+  width: .625rem;
+  height: .625rem;
+  border: 2px solid var(--color-base-100);
+  border-radius: 50%;
+  background: #22c776;
+}
+
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #sidebar-header {
+  flex-direction: column;
+  justify-content: center;
+  padding-inline: 0;
+  gap: .5rem;
+  height: clamp(80px, 12dvh, 100px);
+}
+
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) .nav-group-label {
+  height: clamp(8px, 2dvh, 18px);
+  margin-top: clamp(4px, 1.25dvh, 14px);
+  padding: 0;
+  border-top: 1px solid var(--nav-rule);
+}
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) .nav-footer { margin-top: auto; }
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #account-menu-trigger {
+  background: transparent;
+  border-color: transparent;
+  padding-inline: 6px;
+}
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) #sidebar-account {
+  border-top: 1px solid var(--nav-rule);
+  padding-block: .375rem;
+}
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) .nav-count {
+  position: absolute;
+  inset-inline-start: 1.65rem;
+  top: .3rem;
+  min-width: 0;
+  width: .45rem;
+  height: .45rem;
+  font-size: 0;
+  padding: 0;
+  background: #4885ff;
+  box-shadow: 0 0 0 2px var(--color-base-100);
+}
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) [href="/transactions"] .nav-count { background: #efa923; }
+:is(#sidebar.collapsed, html.sidebar-collapsed-init #sidebar) [href="/reservations"] .nav-count { background: var(--nav-muted); }
+
+@media (max-height: 680px) {
+  #sidebar-nav .nav-group-label { height: 1.5rem; }
+  #sidebar-account { padding-block: .375rem; }
+  #sidebar-nav .nav-footer { height: .5rem; }
+}
 #content-header [data-tooltip="Notifications"][aria-current] {
   background: color-mix(in oklab, var(--color-primary) 14%, var(--color-base-100));
 }
@@ -694,8 +883,8 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
 #sidebar-nav .sidebar-link-active::before {
   content: "";
   position: absolute;
-  inset-inline-start: .25rem;
-  height: 55%;
+  inset-inline-start: -.75rem;
+  height: 60%;
   width: .1875rem;
   background: currentColor;
   border-radius: 1rem;

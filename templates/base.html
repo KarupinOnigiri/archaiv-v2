@@ -158,18 +158,6 @@
   html.sidebar-collapsed-init #sidebar .sidebar-collapsed-badge:not(.hidden) {
     display: flex;
   }
-  /* The toggle button is also a .sidebar-label (rule above), but rather
-     than popping in the instant .collapsed comes off mid-width-transition
-     (which looked like it was floating over the still-narrow rail), it
-     fades in only once the 200ms width transition is ~90% done. Hiding on
-     collapse stays instant - no reason for it to linger while the rail
-     shrinks under it. These ID-selector rules override the .sidebar-label
-     display:none above (higher specificity) so the button stays in the
-     layout (display: flex, matching its own `flex` utility class) and can
-     actually transition via opacity instead. */
-  #sidebar-toggle {
-    transition: opacity 0.05s ease 0.18s;
-  }
   /* Hover affordance (Gemini-style panel-left-close/-open icon): the
      chevron lives INSIDE the same panel glyph, in its wider right-hand
      section, rather than swapping the whole icon out for a separate
@@ -191,60 +179,6 @@
   }
   #sidebar-toggle[aria-expanded="false"]:hover .toggle-chevron-right {
     opacity: 1;
-  }
-  #sidebar.collapsed #sidebar-toggle,
-  html.sidebar-collapsed-init #sidebar #sidebar-toggle {
-    display: flex;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity 0.05s ease 0s;
-  }
-  /* Aligns the avatar with the nav icon column above it (24px left inset
-     +10px to each icon's own center = 34px from the sidebar edge) --
-     AND keeps that alignment fixed across collapse/expand, rather than
-     switching between "centered in the narrow collapsed rail" and "first
-     item in the expanded row's normal flow" (two different previous
-     attempts at this: the first kept the same padding-left in both
-     states but landed on the row's own left edge, not the icons' center;
-     the second centered correctly only while collapsed, but jumped back
-     to that same off-center spot the instant the sidebar expanded).
-     One fixed left padding, applied unconditionally regardless of
-     .collapsed, is what actually makes both problems go away at once:
-     avatar left edge = #sidebar-account's own p-3 (12px) + this 8px =
-     20px, avatar center = 20 + half its own 28px width = 34px - the
-     exact same x the nav icons sit at, in every state, with nothing left
-     to recompute (or visibly jump) when toggling. Confirmed live via
-     getBoundingClientRect() on a nav link's icon vs #sidebar-avatar,
-     collapsed and expanded. */
-  #account-menu-trigger {
-    padding-left: 0.5rem;
-    padding-right: 0.5rem;
-  }
-  /* Vertical half of the same fix - horizontal alone (rule above) still
-     left the avatar shifting a few px *vertically* on collapse for any
-     staff name long enough to wrap onto the name span's 2nd line
-     (line-clamp-2, further below): that 2-line text is taller than the
-     28px avatar, so the *expanded* row grows taller than the *collapsed*
-     row (which only ever shows the bare avatar, always exactly
-     avatar-height + padding). #sidebar-account sits at the bottom of a
-     flex column with `nav` as the flex-1 item above it, so a shorter
-     collapsed row doesn't just lose height in place - its top edge
-     actually moves down to stay pinned against the sidebar's bottom
-     edge, taking the centered avatar with it.
-     Applied unconditionally (not scoped to .collapsed) so both states
-     share the exact same floor instead of the collapsed row being forced
-     to match whatever the expanded one happened to need - confirmed via
-     live measurement (getBoundingClientRect on #sidebar-avatar) that
-     this is what actually makes the two states pixel-identical, not just
-     "usually close" for short names. 3.5rem comfortably covers avatar
-     (1.75rem) + padding (1.25rem top+bottom) + a 2-line name at this
-     span's font-size, with a little headroom to spare. */
-  #account-menu-trigger {
-    min-height: 3.5rem;
-  }
-  #sidebar-header,
-  #sidebar nav {
-    transition: none;
   }
 
   /* Light/dark logo swap. Two <img> tags are always both present in the
@@ -322,11 +256,6 @@
     border-right: 1px solid color-mix(in oklab, var(--color-base-content) 38.5%, transparent);
   }
 
-  /* Active nav item previously remapped --color-primary to a lightened
-     blue on this dark chrome (fine on white, too heavy here). It now uses
-     a fixed-color class instead (see .sidebar-link-active below), so no
-     override of --color-primary is needed here anymore. */
-
   /* The content card itself must stay light even though its parent
      (#main-shell) is now dark - so the dark override above is undone
      just for it, the same way it's undone for the account dropdown
@@ -360,26 +289,6 @@
     --color-base-200: #26262b;
     --color-base-300: #303036;
     --color-base-content: #e8e8e8;
-  }
-
-  /* Non-active sidebar tab text: solid/opaque (var(--color-base-content),
-     no fade at all) is the deliberate default - in plain Light mode that
-     resolves to a real solid black, not a grayed-out approximation of one.
-     Every DARK sidebar surface is the exception, muted here on purpose - a
-     fully opaque near-white reads as too heavy/harsh against a dark surface
-     next to the one actually-active (blue) tab, the same reasoning
-     .sidebar-link-active's own comment gives for using a fixed color
-     instead of a --color-primary remap. That includes Mixed mode's dark
-     sidebar (data-sidebar="dark", still data-theme="tesda" overall) as
-     well as the fully dark theme - the sidebar itself is dark there too,
-     same as Dark, even though the rest of the page stays
-     light. */
-  .sidebar-link-inactive {
-    color: var(--color-base-content);
-  }
-  html[data-theme="tesda"][data-sidebar="dark"] .sidebar-link-inactive,
-  html[data-theme="tesda-dark"] .sidebar-link-inactive {
-    color: color-mix(in oklab, var(--color-base-content) 78%, transparent);
   }
 
   /* Global search results dropdown - a small fade/slide-in replayed by ui.js
@@ -426,130 +335,6 @@
     background-color: #1565C0;
     color: #ffffff;
   }
-
-  /* Sidebar active nav item: same fixed-hex treatment as the notif tabs
-     above, so it stays this blue on the dark chrome instead of following
-     --color-primary's dark-mode lighten. Back to a flat, fully-opaque
-     fill - the 65%-then-33%-opacity experiment made white text hard to
-     read against Light mode's white sidebar (pale blue on white fails
-     contrast badly), so full opacity is the deliberate, readable
-     baseline across all three sidebar modes (Mixed/Dark/Light), not a
-     leftover default. Corner radius is intentionally tighter than the
-     rounded-lg (0.5rem) every .sidebar-link shares - 30% less
-     (0.5rem * 0.7 = 0.35rem) so the active highlight reads as a
-     slightly squarer "bar" than the soft-cornered hover state. */
-  .sidebar-link-active {
-    background-color: #1565C0;
-    color: #ffffff;
-    border-radius: 0.35rem;
-  }
-
-  /* Fits all 12+ nav rows (now split across 4 labeled groups, up from one
-     flat list) without #sidebar-nav needing its own scrollbar - reported
-     regression from adding the group dividers. Tighter vertical rhythm
-     throughout (nav's own top/bottom padding, each link's own padding, and
-     the group-label rows' height/spacing) rather than shrinking just one
-     of those, so no single element looks visibly cramped on its own.
-     The old py-[7px]/h-7/mt-2 utility classes were removed from the
-     markup below rather than left stale and overridden - these class
-     selectors are more specific than a plain utility either way, and
-     this <style> block is later in the cascade (after output.css's
-     <link>), so no !important is needed. Verified clean (no scrollY)
-     down to a 650px-tall viewport;
-     a genuinely tiny window may still scroll, same graceful-degradation
-     the "works best on a larger screen" notice already covers for width.
-
-     Nav's own top/bottom padding was later dropped to 0 entirely (was
-     0.375rem/6px each) to reclaim room for .sidebar-link's own 10% height
-     bump below - the group-label spacing (the part with the most
-     deliberate breathing room, per its own comment) was trimmed only
-     slightly rather than given up first, since that fix landed most
-     recently and is the one most likely to look flush/cramped again if
-     it regressed. */
-  #sidebar-nav {
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-  /* 29px = 26px (padding-top/bottom 3px + 20px line-height) + 10%, rounded
-     to a whole pixel per feedback. A fixed height (not just padding) is
-     used deliberately so every link is EXACTLY the same height regardless
-     of its own content - .sidebar-link is a flex row with items-center
-     already, so this doesn't disturb icon/label centering, it just also
-     guarantees uniformity across all tabs (reported concern alongside the
-     height increase itself; nothing in these rows varies row-to-row that
-     would otherwise cause drift, but a fixed height makes that guaranteed
-     rather than incidental). Reclaiming the ~36px this adds across 12
-     rows (see #sidebar-nav and .nav-group-label above/below) is what let
-     this land without reintroducing the scrollbar this whole block
-     guards against. */
-  #sidebar-nav .sidebar-link {
-    height: 29px;
-  }
-  /* margin-top is the space BEFORE the divider line, padding-top is the
-     space AFTER it (before the label text itself) - both were flush
-     against the line before an earlier fix gave them real breathing
-     room, then trimmed back down to make room for .sidebar-link's own
-     height bump. Widened again per a follow-up round asking for more
-     space around the category text/lines - that round's budget (margin-
-     top +3px, padding-top +3px, each × 4 groups, minus 1px reclaimed off
-     height × 4) came from #sidebar-header's own padding. margin-top
-     alone is trimmed 2px here in a THIRD round, to give a few of those
-     px back to #sidebar-header - it sat too close to the viewport's top
-     edge once its own padding had been trimmed that much (reported
-     feedback that the logo/title/collapse button read as "too high").
-     padding-top (the line-to-text gap) is untouched, still the fuller
-     value from the previous round. */
-  #sidebar-nav .nav-group-label {
-    height: 18px;
-    margin-top: 6px;
-    padding-top: 6px;
-  }
-  /* Divider lines only while collapsed - expanded, the group LABEL TEXT
-     itself already separates one group from the next, so the line on
-     top of it read as redundant clutter (reported feedback); collapsed,
-     the label text disappears (see .sidebar-label rules below) and the
-     line becomes the only remaining signal that a new group started, so
-     it stays. border-color, not border-width/display, is what toggles -
-     .nav-group-label's own border-t utility class already reserves the
-     1px either way, so hiding is purely a color swap with nothing to
-     shift: every tab/icon/label position underneath is untouched. */
-  #sidebar-nav .nav-group-label {
-    border-color: transparent;
-  }
-  #sidebar.collapsed #sidebar-nav .nav-group-label,
-  html.sidebar-collapsed-init #sidebar-nav .nav-group-label {
-    border-color: var(--color-base-200);
-  }
-
-  /* Collapsed rail: every link becomes a fixed, centered square instead of
-     shrink-to-content sizing - previously the highlight only wrapped the
-     icon's own narrow content box, off-center and disproportionate
-     against the wider collapsed rail around it (reported UI feedback).
-     2.75rem matches the rail's own icon column width.
-
-     width/margin-auto centering was reverted in favor of just a plain
-     100% width (nav's own content area is exactly 2.75rem once
-     collapsed, so the two are numerically identical at rest) - the
-     margin:auto version recalculated against #sidebar's WIDTH on every
-     frame of its own 200ms open/close transition (that width is what's
-     actually animating, this rule's styles apply the instant .collapsed
-     toggles, not gradually), so a still-mid-transition nav width fed a
-     wrong, wider centering calculation and the icon visibly slid several
-     tens of pixels left before settling - reported as the icon "going
-     with the flow" of the collapse instead of staying put. width: 100%
-     has nothing to recalculate against a moving container - the icon's
-     inset from .sidebar-link's own left edge (this rule's padding-left,
-     unconditional in both states) never changes, so it never moves,
-     confirmed by sampling its getBoundingClientRect mid-transition (not
-     just before/after) rather than only at the two settled endpoints. */
-  #sidebar.collapsed .sidebar-link,
-  html.sidebar-collapsed-init #sidebar .sidebar-link {
-    width: 100%;
-    padding-left: 12px;
-    padding-right: 12px;
-    justify-content: flex-start;
-  }
-
   /* Stat card hover glow - shared across every stat-card partial
      (assets/_stat_cards.html, members/_stat_cards.html, staff/
      _stat_cards.html, transactions/_stat_cards.html), defined once
@@ -732,16 +517,9 @@
   <div class="compact-app-shell hidden lg:flex h-full">
 
     <!-- SIDEBAR -->
-    <aside id="sidebar" class="relative bg-base-100 flex flex-col transition-all duration-200 w-[12.6rem] shrink-0" aria-expanded="true" aria-label="Toggle sidebar">
+    <aside id="sidebar" class="relative bg-base-100 flex flex-col transition-all duration-200 w-[12.6rem] shrink-0" aria-expanded="true" aria-label="Sidebar">
 
-      <!-- pt-6/pb-4 (was pt-8/pb-4, trimmed once to pt-4/pb-3 to free room
-           for .nav-group-label's own spacing, then nudged back down here
-           - trimmed too far the first time, reported as the logo/title/
-           collapse button sitting too close to the sidebar's top edge.
-           The 8px this needed back came from .nav-group-label's own
-           margin-top instead of re-cramping the group spacing that same
-           earlier round was about. -->
-      <div id="sidebar-header" class="flex items-center justify-between gap-3 min-w-0 pl-6 pr-3 pt-6 pb-4 shrink-0">
+      <div id="sidebar-header" class="flex items-center justify-between gap-3 min-w-0 pl-6 pr-3 shrink-0">
         <div class="flex items-center min-w-0">
           <span class="w-5 h-7 shrink-0 flex items-center justify-center">
             <img src="{{ url_for('static', filename='images/logo-icon-light.png') }}" alt="Archaív" class="logo-theme-light w-10 h-10 shrink-0 object-contain max-w-none">
@@ -749,7 +527,7 @@
           </span>
           <span id="sidebar-title" class="shrink-0 ml-4 flex items-center text-xl text-base-content tracking-tight" style="font-family: 'Archivo', sans-serif; font-weight: 700; height: 1.5rem; line-height: 1.5rem;">Archaív</span>
         </div>
-        <button type="button" id="sidebar-toggle" class="sidebar-label shrink-0 w-7 h-7 flex items-center justify-center rounded-md hover:bg-base-200 text-base-content/40 hover:text-base-content cursor-pointer"
+        <button type="button" id="sidebar-toggle" class="shrink-0 w-7 h-7 flex items-center justify-center rounded-md hover:bg-base-200 text-base-content/40 hover:text-base-content cursor-pointer"
                 data-tooltip="Collapse sidebar (Ctrl+E)"
                 aria-label="Collapse sidebar" aria-controls="sidebar" aria-expanded="true">
           <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -773,7 +551,25 @@
         'Staff': 'K', 'Monitoring': 'O', 'Activity Log': 'L', 'Feedback': 'F', 'System': 'Y',
         'Reservations': 'V'
       } %}
-      {% macro tab_tooltip(label) %}{{ label }} (Alt+Shift+{{ SIDEBAR_SHORTCUT_KEYS[label] }}){% endmacro %}
+      {% set nav_counts = {
+        "Approvals": (pending_approvals_count, "pending"),
+        "Feedback": (open_feedback_count, "open"),
+        "Borrow & Return": (nav_overdue, "overdue"),
+        "Reservations": (nav_scheduled, "scheduled tool" if nav_scheduled == 1 else "scheduled tools")
+      } %}
+      {% macro nav_name(label) -%}
+        {% set count, description = nav_counts.get(label, (0, "")) -%}
+        {{ label }}{% if count %} · {{ "9+" if count > 9 else count }} {{ description }}{% endif %}
+      {%- endmacro %}
+      {% macro tab_tooltip(label) -%}
+        {{ nav_name(label) }} (Alt+Shift+{{ SIDEBAR_SHORTCUT_KEYS[label] }})
+      {%- endmacro %}
+      {% macro nav_badge(label) -%}
+        {% set count, description = nav_counts.get(label, (0, "")) %}
+        {% if count %}
+          <span class="nav-count" aria-hidden="true">{{ "9+" if count > 9 else count }}</span>
+        {% endif %}
+      {%- endmacro %}
       <!-- Boosted: clicking any link in here (Dashboard, Inventory, Members, ...)
            fetches the target page in the background and swaps just #main-content
            (below) instead of a full browser navigation - htmx/ui.js's shared
@@ -787,32 +583,13 @@
            same request - oob lets htmx swap this nav back in from that same
            response too, so the active-tab highlight and badge counts stay
            correct without a second request. -->
-      <!-- py-4 removed - #sidebar-nav's actual top/bottom padding is set
-           in the <style> block above (0.5rem), part of the same
-           fit-everything-without-a-scrollbar tightening as the group
-           labels and .sidebar-link padding. -->
-      <nav id="sidebar-nav" hx-swap-oob="true"
+      <nav id="sidebar-nav" aria-label="Main navigation" hx-swap-oob="true"
            hx-boost="true" hx-target="#main-content" hx-select="#main-content" hx-swap="outerHTML"
-           class="flex-1 overflow-y-auto overflow-x-hidden px-3 space-y-1">
+           class="flex-1 overflow-y-auto overflow-x-hidden px-3">
 
         {% macro nav_group_label(text) %}
-        <!-- Always-visible divider (collapsed rail keeps its own natural
-             stopping points even icon-only) + a label that hides itself
-             along with every other .sidebar-label when collapsed.
-             .nav-group-label's fixed height + margin-top (set once in the
-             <style> block above, not as utility classes here) is
-             deliberate on two counts: (1) hiding the label text via
-             display:none must NOT shrink this row, or every group below
-             it creeps upward on collapse - the nav icons need to land in
-             the exact same vertical position whether the sidebar is
-             expanded or collapsed; (2) that shared rule is also where the
-             whole sidebar's vertical rhythm got tightened to fit every
-             row without a scrollbar, so this height stays in one place
-             next to that other spacing instead of drifting out of sync
-             with it. items-end + the label's own pb-1 keeps the same
-             visual baseline this used to get from plain div padding. -->
-        <div class="nav-group-label {% if text != "Operations" %}border-t border-base-200{% endif %} px-3 flex items-end">
-          <p class="sidebar-label text-[11px] font-semibold tracking-wider uppercase leading-none pb-1">{{ text }}</p>
+        <div class="nav-group-label {% if text == "General" %}nav-footer {% endif %}{% if text != "Operations" %}border-t border-base-200{% endif %} px-3 flex items-end">
+          <p class="sidebar-label uppercase leading-none">{{ text }}</p>
         </div>
         {% endmacro %}
 
@@ -826,7 +603,7 @@
         {% if href != "/transactions" or feature_flags.transactions %}
         {% if href != "/requests" or feature_flags.requests %}
         {% if href != "/reports" or feature_flags.reports %}
-        <a href="{{ href }}" data-tooltip="{{ tab_tooltip(label) }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS[label] }}" aria-label="{{ label }}"
+        <a href="{{ href }}" data-tooltip="{{ tab_tooltip(label) }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS[label] }}" aria-label="{{ nav_name(label) }}"
            {% if request.path == href %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == href %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
@@ -844,17 +621,9 @@
             {% elif icon == "chart" %}
               <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><rect x="7" y="12" width="3" height="6" rx="0.5"/><rect x="12.5" y="8" width="3" height="10" rx="0.5"/><rect x="18" y="5" width="3" height="13" rx="0.5"/></svg>
             {% endif %}
-            {% if label == "Approvals" and pending_approvals_count %}
-            <!-- Flips to white-on-blue when the row is already active/blue, so the dot doesn't disappear into it. -->
-            <span class="sidebar-collapsed-badge absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 text-[10px] font-semibold rounded-full items-center justify-center leading-none
-                         {% if request.path == href %}bg-white text-primary{% else %}bg-primary text-primary-content{% endif %}">{{ "9+" if pending_approvals_count > 9 else pending_approvals_count }}</span>
-            {% endif %}
           </span>
           <span class="sidebar-label whitespace-nowrap overflow-hidden">{{ label }}</span>
-          {% if label == "Approvals" and pending_approvals_count %}
-          <span class="sidebar-label ml-auto text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center shrink-0
-                       {% if request.path == href %}bg-white text-primary{% else %}bg-primary text-primary-content{% endif %}">{{ "9+" if pending_approvals_count > 9 else pending_approvals_count }}</span>
-          {% endif %}
+          {{ nav_badge(label) }}
         </a>
         {% endif %}
         {% endif %}
@@ -863,7 +632,7 @@
         {% endif %}
         {% endif %}
         {% if label == "Borrow & Return" and staff and staff.role in ["admin", "in_charge", "tool_keeper"] and feature_flags.reservations %}
-        <a href="/reservations" data-tooltip="{{ tab_tooltip('Reservations') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Reservations'] }}" aria-label="Reservations"
+        <a href="/reservations" data-tooltip="{{ tab_tooltip('Reservations') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Reservations'] }}" aria-label="{{ nav_name('Reservations') }}"
            {% if request.path == '/reservations' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/reservations' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
@@ -871,6 +640,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4"/><path d="M8 2v4"/><path d="M3 10h18"/></svg>
           </span>
           <span class="sidebar-label whitespace-nowrap overflow-hidden">Reservations</span>
+          {{ nav_badge("Reservations") }}
         </a>
         {% endif %}
         {% if label == "Members" and staff and staff.role == "admin" %}
@@ -925,23 +695,15 @@
         {% if show_general_group %}{{ nav_group_label("General") }}{% endif %}
 
         {% if staff and staff.role == "admin" %}
-        <a href="/feedback" data-tooltip="{{ tab_tooltip('Feedback') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Feedback'] }}" aria-label="Feedback"
+        <a href="/feedback" data-tooltip="{{ tab_tooltip('Feedback') }}" data-tooltip-rail data-tooltip-show-expanded data-shortcut-key="{{ SIDEBAR_SHORTCUT_KEYS['Feedback'] }}" aria-label="{{ nav_name('Feedback') }}"
            {% if request.path == '/feedback' %}aria-current="page"{% endif %}
            class="sidebar-link flex items-center gap-3 px-3 rounded-lg text-sm font-medium
                   {% if request.path == '/feedback' %}sidebar-link-active{% else %}sidebar-link-inactive hover:bg-base-200{% endif %}">
           <span class="relative w-5 h-5 shrink-0 flex items-center justify-center">
             <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/></svg>
-            {% if open_feedback_count %}
-            <!-- Same active-row color flip as Notifications' badge above. -->
-            <span class="sidebar-collapsed-badge absolute -top-1.5 -right-1.5 min-w-[1.1rem] h-[1.1rem] px-1 text-[10px] font-semibold rounded-full items-center justify-center leading-none
-                         {% if request.path == '/feedback' %}bg-white text-primary{% else %}bg-primary text-primary-content{% endif %}">{{ "9+" if open_feedback_count > 9 else open_feedback_count }}</span>
-            {% endif %}
           </span>
           <span class="sidebar-label whitespace-nowrap overflow-hidden">Feedback</span>
-          {% if open_feedback_count %}
-          <span class="sidebar-label ml-auto text-xs font-semibold rounded-full w-5 h-5 flex items-center justify-center shrink-0
-                       {% if request.path == '/feedback' %}bg-white text-primary{% else %}bg-primary text-primary-content{% endif %}">{{ "9+" if open_feedback_count > 9 else open_feedback_count }}</span>
-          {% endif %}
+          {{ nav_badge("Feedback") }}
         </a>
         {% endif %}
 
@@ -964,12 +726,14 @@
       <div id="sidebar-account" class="shrink-0 p-3">
         <details id="account-menu" class="dropdown dropdown-top w-full">
           <summary id="account-menu-trigger" aria-label="Account menu for {{ staff_full_name }}" data-tooltip="{{ staff_full_name }}" data-tooltip-rail class="w-full flex items-center gap-2 px-3 py-2.5 rounded-lg hover:bg-base-200 cursor-pointer list-none">
+            <span class="sidebar-profile-photo">
             <span id="sidebar-avatar" class="bg-primary text-primary-content rounded-full w-7 h-7 flex items-center justify-center shrink-0 overflow-hidden">
               {% if staff.photo_path %}
               <img src="{{ url_for('static', filename=staff.photo_path) }}" alt="" class="w-full h-full object-cover">
               {% else %}
               <span class="text-sm font-semibold">{{ staff.username[0] | upper }}</span>
               {% endif %}
+            </span>
             </span>
             <span class="sidebar-label min-w-0 flex-1 text-left overflow-hidden">
               <span class="block text-[13px] font-semibold text-base-content leading-tight truncate">{{ staff_full_name }}</span>

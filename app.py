@@ -189,6 +189,24 @@ def inject_csrf_token():
         if staff_member and staff_member["role"] in MONITORING_VIEW_ROLES and feature_flags["monitoring"]
         else 0
     )
+    # Only page navigation renders the sidebar. Stop counting at the 9+ badge.
+    nav_overdue = nav_scheduled = 0
+    if staff_member and (request.endpoint == "home" or request.blueprint == "pages"):
+        if feature_flags["transactions"]:
+            nav_overdue = conn.execute("""
+                SELECT COUNT(*) FROM (
+                    SELECT 1 FROM transactions WHERE status = 'borrowed'
+                    AND due_date < datetime('now', 'localtime') LIMIT 10
+                )
+            """).fetchone()[0]
+        if feature_flags["reservations"] and staff_member["role"] in ("admin", "in_charge", "tool_keeper"):
+            scope, params = "", ()
+            if staff_member["role"] == "tool_keeper":
+                scope, params = "AND staff_id = ?", (staff_member["staff_id"],)
+            nav_scheduled = conn.execute(
+                f"SELECT COUNT(*) FROM (SELECT 1 FROM reservations WHERE status = 'scheduled' {scope} LIMIT 10)",
+                params,
+            ).fetchone()[0]
     conn.close()
 
     return {
@@ -205,6 +223,8 @@ def inject_csrf_token():
         "pending_approvals_count": pending_approvals_count,
         "open_feedback_count": open_feedback_count,
         "active_alarm_count": active_alarm_count,
+        "nav_overdue": nav_overdue,
+        "nav_scheduled": nav_scheduled,
         # For the "My Account" modal - comes from the linked member record, not the staff table.
         # barcode_id mismo (dili staff_code) - kay ang actual barcode nga
         # ginascan sa gawas naa sa members table, gikonekta sa staff via

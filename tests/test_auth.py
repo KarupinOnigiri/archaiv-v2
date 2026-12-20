@@ -522,9 +522,9 @@ def test_sidebar_renders_grouped_sections_not_notifications_row(as_admin):
     # all-caps look is CSS text-transform:uppercase, not literal text.
     for group in ("Operations", "People", "Insights", "General"):
         assert group in html
-    assert 'aria-label="Notifications"' not in html
-    # The bell (not a sidebar row) is still the one notification entry point.
-    assert "/notifications" in html
+    nav = html.split('<nav id="sidebar-nav"', 1)[1].split("</nav>", 1)[0]
+    assert 'href="/notifications"' not in nav and 'aria-label="Notifications"' not in nav
+    assert 'aria-label="Notifications"' in html and "/notifications" in html
 
 
 def test_dashboard_has_no_greeting_banner_but_has_header_subtitle(as_admin):
@@ -552,29 +552,14 @@ def test_dashboard_asset_status_includes_overdue(as_admin):
     assert "['Available', 'Borrowed', 'Overdue', 'Reserved', 'Maintenance']" in html
 
 
-def test_sidebar_nav_has_tightened_spacing_for_no_scrollbar(as_admin):
-    """Regression test for a reported scrollbar on #sidebar-nav after the
-    4-group regrouping added extra vertical space (group labels) - the
-    fix tightens nav/link/label spacing via CSS rather than shrinking
-    just one of them; this checks those specific override rules landed,
-    not the resulting pixel layout (no real layout engine in a plain
-    Flask test client)."""
-    client, csrf, _ = as_admin
-    resp = client.get("/")
-    html = resp.get_data(as_text=True)
-    assert "#sidebar-nav {" in html and "padding-top: 0;" in html
-    assert "#sidebar-nav .sidebar-link {" in html and "height: 29px;" in html
-    assert "#sidebar-nav .nav-group-label {" in html and "height: 18px;" in html
-    # Breathing room around each group's divider line (reported as flush
-    # against the line on both sides, then asked for more a second time) -
-    # margin-top before it, padding-top after it, without reintroducing
-    # the scrollbar this same test guards against (that round's extra
-    # space was reclaimed from #sidebar-header's own padding instead of
-    # touching .sidebar-link's height again; a THIRD round then gave 2px
-    # of margin-top back to #sidebar-header, which had been trimmed too
-    # far and sat too close to the viewport's top edge).
-    assert "margin-top: 6px;" in html and "padding-top: 6px;" in html
-    assert 'id="sidebar-header"' in html and "pt-6 pb-4" in html
+def test_sidebar_keeps_logo_and_inventory_direct(as_admin):
+    client, _, _ = as_admin
+    html = client.get("/").get_data(as_text=True)
+    sidebar = html.split('<aside id="sidebar"', 1)[1].split("</aside>", 1)[0]
+    assert "logo-icon-light.png" in sidebar and "logo-icon-dark.png" in sidebar
+    assert sidebar.count('href="/assets"') == 1
+    assert 'id="global-search-input"' in html and 'id="global-search-input"' not in sidebar
+    assert 'hx-boost="true"' in sidebar and 'hx-swap-oob="true"' in sidebar
 
 
 def test_tooltip_positioning_is_edge_aware():
@@ -600,56 +585,43 @@ def test_tooltip_positioning_is_edge_aware():
     assert "TOOLTIP_EST_HEIGHT" not in src
 
 
-def test_sidebar_collapsed_links_are_centered_squares(as_admin):
-    """Regression test for the collapsed-rail active highlight being an
-    off-center, disproportionate box (shrink-to-content width) instead of
-    a centered square matching the icon column. The original fix (fixed
-    width + margin:auto centering) reintroduced a DIFFERENT bug later
-    (see test_sidebar_collapsed_icon_position_is_fixed_not_centered) - it
-    recalculated against #sidebar's own still-animating width on every
-    frame of the 200ms collapse transition, making the icon visibly slide
-    before settling. width:100% + a constant left padding replaced it -
-    still a proportional square at rest (nav's own content area is
-    exactly the same 2.75rem at collapsed rest, so the two are visually
-    identical once settled), just without anything to recalculate
-    mid-transition."""
-    client, csrf, _ = as_admin
-    resp = client.get("/")
-    html = resp.get_data(as_text=True)
-    assert "#sidebar.collapsed .sidebar-link," in html
-    assert "width: 100%;" in html
-    assert "padding-left: 12px;" in html
+def test_sidebar_collapsed_controls_remain_accessible(as_admin):
+    client, _, _ = as_admin
+    html = client.get("/assets").get_data(as_text=True)
+    button = html.split('id="sidebar-toggle"', 1)[1].split(">", 1)[0]
+    assert "sidebar-label" not in button and 'aria-controls="sidebar"' in button
+    link = html.split('<a href="/assets"', 1)[1].split(">", 1)[0]
+    assert 'aria-label="Inventory"' in link and 'aria-current="page"' in link
+    assert 'data-tooltip-rail' in link and 'data-shortcut-key="I"' in link
+    assert 'id="account-menu-trigger"' in html
 
 
-def test_sidebar_collapsed_icon_position_is_fixed_not_centered(as_admin):
-    """Regression test for the collapsed-rail icon visibly sliding during
-    the sidebar's own 200ms open/close transition - width:2.75rem +
-    margin-left/right:auto centered the link against #sidebar's CURRENT
-    (still-animating) width on every frame, not just the final settled
-    one, so the icon slid several tens of pixels before landing in place.
-    justify-content is now flex-start (constant left-alignment, nothing
-    to recalculate against a moving container) rather than center."""
-    client, csrf, _ = as_admin
-    resp = client.get("/")
-    html = resp.get_data(as_text=True)
-    assert "#sidebar.collapsed .sidebar-link," in html
-    assert "justify-content: flex-start;" in html
-    assert "margin-left: auto;" not in html
+def test_sidebar_reservation_badge_scoped_to_keeper(as_tool_keeper, conn, admin_id, asset_id, member_id):
+    client, _, keeper_id = as_tool_keeper
+    conn.execute("UPDATE app_settings SET value = '1' WHERE key = 'feature_reservations_enabled'")
+    for staff_id in (admin_id, keeper_id):
+        conn.execute(
+            """INSERT INTO reservations (staff_id, asset_id, member_id, start_at, end_at)
+               VALUES (?, ?, ?, datetime('now', '+1 day'), datetime('now', '+2 days'))""",
+            (staff_id, asset_id, member_id),
+        )
+    conn.commit()
+    html = client.get("/assets").get_data(as_text=True)
+    assert "Reservations · 1 scheduled tool " in html
+    assert 'href="/system"' not in html.split('<nav id="sidebar-nav"', 1)[1].split("</nav>", 1)[0]
 
 
-def test_sidebar_link_height_increased_10_percent_and_fixed(as_admin):
-    """Regression test: sidebar tabs used to size themselves off their own
-    padding + line-height (26px), which meant nothing guaranteed every tab
-    came out the same height. Now fixed at 29px (26px + 10%, rounded to a
-    whole pixel) via an explicit height rule, so every link is exactly the
-    same height by construction, not incidentally - see this rule's own
-    comment for how the extra space was reclaimed elsewhere so it still
-    fits without a scrollbar (test_sidebar_nav_has_tightened_spacing_for_
-    no_scrollbar covers that budget)."""
-    client, csrf, _ = as_admin
-    resp = client.get("/")
-    html = resp.get_data(as_text=True)
-    assert "#sidebar-nav .sidebar-link {" in html and "height: 29px;" in html
+def test_sidebar_overdue_badge_ignores_returned_items(as_admin, conn, asset_id, member_id):
+    client, _, _ = as_admin
+    conn.execute(
+        "INSERT INTO transactions (asset_id, member_id, due_date) VALUES (?, ?, datetime('now','-1 day'))",
+        (asset_id, member_id),
+    )
+    conn.commit()
+    assert "1 overdue" in client.get("/assets").get_data(as_text=True)
+    conn.execute("UPDATE transactions SET status='returned'")
+    conn.commit()
+    assert "1 overdue" not in client.get("/assets").get_data(as_text=True)
 
 
 def test_content_card_uses_dedicated_page_bg_not_base_100(as_admin):
@@ -799,17 +771,12 @@ def test_system_search_uses_tab_width_and_initializes_clear_button(as_admin):
     assert "\nfilterSystemCards('');" in html
 
 
-def test_sidebar_group_label_is_dimmer(as_admin):
-    """Regression test: sidebar category titles (OPERATIONS/PEOPLE/...)
-    were text-base-content/40, dimmed to /30, then dimmed again to /25 per
-    a second round of feedback asking for a clearer gap against the tab
-    names/icons below them (those stay at full/55% opacity - see
-    .sidebar-link-inactive). /20 was tried live and found too faint to
-    read as a label at all."""
-    client, csrf, _ = as_admin
-    resp = client.get("/")
-    html = resp.get_data(as_text=True)
-    assert 'sidebar-label text-[10px] font-semibold tracking-wider text-base-content/25' in html
+def test_sidebar_sections_and_account_order(as_admin):
+    client, _, _ = as_admin
+    sidebar = client.get("/").get_data(as_text=True).split('<aside id="sidebar"', 1)[1].split("</aside>", 1)[0]
+    sections = ['>Operations<', '>People<', '>Insights<', 'nav-footer', 'href="/feedback"', 'href="/system"', 'id="sidebar-account"']
+    positions = [sidebar.index(section) for section in sections]
+    assert positions == sorted(positions)
 
 
 def test_favicon_follows_os_scheme_not_app_theme(as_admin):
@@ -832,17 +799,10 @@ def test_favicon_follows_os_scheme_not_app_theme(as_admin):
     assert "isDark = theme ===" not in favicon_block
 
 
-def test_sidebar_group_label_divider_only_visible_when_collapsed(as_admin):
-    """Regression test: the divider line above each sidebar group label
-    (OPERATIONS/PEOPLE/...) now only shows while the sidebar is collapsed
-    - expanded, the label text itself already separates one group from
-    the next, so the line read as redundant clutter. border-color (not
-    border-width/display) is what toggles, so .nav-group-label's own
-    border-t utility class keeps reserving its 1px either way and nothing
-    shifts position when the line appears/disappears."""
-    client, csrf, _ = as_admin
-    resp = client.get("/")
-    html = resp.get_data(as_text=True)
-    assert "#sidebar-nav .nav-group-label {\n    border-color: transparent;" in html
-    assert "#sidebar.collapsed #sidebar-nav .nav-group-label," in html
-    assert "border-color: var(--color-base-200);" in html
+def test_sidebar_shared_dividers_and_responsive_rows():
+    from pathlib import Path
+
+    css = (Path(__file__).resolve().parents[1] / "static/css/input.css").read_text(encoding="utf-8")
+    assert "border-color: var(--nav-rule)" in css
+    assert "height: var(--nav-row)" in css and "--nav-row: clamp(" in css
+    assert "#sidebar-nav .nav-footer" in css and "margin-top: auto" in css
