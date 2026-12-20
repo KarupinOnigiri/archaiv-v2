@@ -123,10 +123,58 @@ function addTool(asset) {
   selected.scrollTop = selected.scrollHeight;
 }
 
+const picker = form.querySelector('#reserve-picker');
+const popup = form.querySelector('#reserve-tool-popup');
+const resultsMessage = form.querySelector('#reserve-results-message');
+
+function closePicker() {
+  clearTimeout(searchTimer);
+  queryId++;
+  popup.classList.add('hidden');
+  browse.setAttribute('aria-expanded', 'false');
+  results.replaceChildren();
+}
+
+function openPicker() {
+  // Fit the list inside the scrollable modal, even on short laptop screens.
+  const box = form.closest('.modal-box').getBoundingClientRect();
+  const field = picker.getBoundingClientRect();
+  const below = box.bottom - field.bottom;
+  const above = field.top - box.top;
+  const up = below < 220 && above > below;
+  popup.style.top = up ? 'auto' : 'calc(100% + .25rem)';
+  popup.style.bottom = up ? 'calc(100% + .25rem)' : 'auto';
+  popup.style.maxHeight = Math.max(0, Math.min(240, (up ? above : below) - 12)) + 'px';
+  popup.classList.remove('hidden');
+  browse.setAttribute('aria-expanded', 'true');
+  popup.scrollTop = 0;
+}
+
+picker.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !popup.classList.contains('hidden')) {
+    event.preventDefault();
+    event.stopPropagation();
+    closePicker();
+    search.value = '';
+    updateSubmit();
+    search.focus();
+  } else if (event.key === 'ArrowDown' && !results.contains(event.target)) {
+    results.querySelector('button:enabled')?.focus();
+  }
+});
+form.closest('.modal').addEventListener('pointerdown', event => {
+  if (!picker.contains(event.target)) closePicker();
+});
+picker.addEventListener('focusout', event => {
+  if (event.relatedTarget && !picker.contains(event.relatedTarget)) closePicker();
+});
+
 async function findTools(q, scan) {
   const current = ++queryId;
   results.replaceChildren();
-  message.textContent = scan ? 'Reading scan…' : 'Searching…';
+  const feedback = scan ? message : resultsMessage;
+  feedback.textContent = scan ? 'Reading scan…' : 'Searching…';
+  if (!scan) openPicker();
   if (scan) scanning++;
   updateSubmit();
   try {
@@ -135,7 +183,7 @@ async function findTools(q, scan) {
     const data = await res.json();
     if (!form.isConnected || (!scan && current !== queryId)) return;
     if (!res.ok) {
-      message.textContent = data.error || 'Could not load tools.';
+      feedback.textContent = data.error || 'Could not load tools.';
       return;
     }
     if (scan) {
@@ -143,7 +191,7 @@ async function findTools(q, scan) {
       else message.textContent = data.assets.length ? 'Multiple matches. Search by name to select the tool.' : 'No reservable tool matches this scan.';
       return;
     }
-    message.textContent = data.assets.length ? '' : 'No matching tools.';
+    feedback.textContent = data.assets.length ? '' : 'No matching tools.';
     for (const asset of data.assets) {
       const item = document.createElement('li');
       const button = document.createElement('button');
@@ -153,7 +201,7 @@ async function findTools(q, scan) {
       button.textContent = (button.disabled ? 'Selected · ' : '+ ') + asset.name + ' · ' + asset.asset_id;
       button.onclick = () => {
         search.value = '';
-        results.replaceChildren();
+        closePicker();
         addTool(asset);
         search.focus();
       };
@@ -161,7 +209,7 @@ async function findTools(q, scan) {
       results.append(item);
     }
   } catch {
-    if (scan || current === queryId) message.textContent = 'Search failed. Try again.';
+    if (scan || current === queryId) feedback.textContent = 'Search failed. Try again.';
   } finally {
     if (scan) scanning--;
     updateSubmit();
@@ -170,9 +218,7 @@ async function findTools(q, scan) {
 
 form.start_at.oninput = form.end_at.oninput = checkWindow;
 search.oninput = () => {
-  clearTimeout(searchTimer);
-  queryId++;
-  results.replaceChildren();
+  closePicker();
   message.textContent = '';
   updateSubmit();
   if (search.value.trim()) searchTimer = setTimeout(() => findTools(search.value.trim(), false), 250);
@@ -183,13 +229,14 @@ search.onkeydown = event => {
   clearTimeout(searchTimer);
   const code = search.value.trim();
   if (!code) return;
+  closePicker();
   search.value = '';
   findTools(code, true);
 };
 browse.onclick = () => {
   clearTimeout(searchTimer);
-  if (results.childElementCount) {
-    results.replaceChildren();
+  if (!popup.classList.contains('hidden')) {
+    closePicker();
     search.value = '';
     updateSubmit();
   } else {

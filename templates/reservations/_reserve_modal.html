@@ -52,13 +52,17 @@
 
       <div class="mb-3">
         <label class="label" for="new-reservation-search">Tools</label>
-        <div class="flex items-center gap-2">
+        <div id="reserve-picker" class="relative flex items-center gap-2">
           <input id="new-reservation-search" class="input input-bordered flex-1 min-w-0" autocomplete="off"
-                 placeholder="Search by name or scan a barcode or RFID tag">
-          <button class="btn btn-outline" id="reserve-browse" type="button">Browse</button>
+                 aria-controls="reserve-tool-popup" placeholder="Search by name or scan a barcode or RFID tag">
+          <button class="btn btn-outline" id="reserve-browse" type="button"
+                  aria-controls="reserve-tool-popup" aria-expanded="false">Browse</button>
+          <div id="reserve-tool-popup" class="hidden absolute left-0 right-0 z-30 overflow-y-auto bg-base-100 border border-base-300 rounded-lg shadow-2xl p-2">
+            <p id="reserve-results-message" class="text-sm px-2" role="status"></p>
+            <ul id="new-reservation-results" aria-label="Reservable tools"></ul>
+          </div>
         </div>
         <p id="reserve-scan-message" class="text-sm mt-1" role="status"></p>
-        <ul id="new-reservation-results" class="max-h-40 overflow-y-auto"></ul>
         <h4 id="reserve-count" class="font-semibold text-sm mt-3" aria-live="polite"></h4>
         <ul id="reserve-selected" class="max-h-40 overflow-y-auto"></ul>
       </div>
