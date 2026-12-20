@@ -591,7 +591,7 @@ def create_asset(conn, data, image_file, additional_image_files, staff_id):
         ).fetchone()
         if existing:
             return None, _no_ctx(
-                {"error": "This barcode is already registered to another asset."}, 400
+                {"error": "This barcode is already registered to another asset. Check Inventory and Archived or scan a different barcode."}, 400
             )
 
     purchase_cost, cost_error = _validate_purchase_cost(data.get("purchase_cost"))
@@ -690,9 +690,11 @@ def create_asset(conn, data, image_file, additional_image_files, staff_id):
             delete_asset_image(saved_image_path)
         for p in saved_additional_paths.values():
             delete_asset_image(p)
-        if custom_barcode is not None:
+        if "assets.rfid_id" in str(e):
+            return None, _no_ctx({"error": "RFID tag already assigned. Check Inventory and Archived or scan a different tag."}, 400)
+        if "assets.barcode_id" in str(e):
             return None, _no_ctx(
-                {"error": "This barcode is already registered to another asset."}, 400
+                {"error": "This barcode is already registered to another asset. Check Inventory and Archived or scan a different barcode."}, 400
             )
         return None, _no_ctx(
             {"error": "A database constraint was violated. Check for duplicate barcode/serial/ID values."}, 400
@@ -1106,7 +1108,7 @@ def update_asset(conn, asset_id, data, image_file, remove_image, additional_imag
             ).fetchone()
             if existing:
                 return None, (
-                    {"error": "This barcode is already registered to another asset."},
+                    {"error": "This barcode is already registered to another asset. Check Inventory and Archived or scan a different barcode."},
                     400,
                     {"asset": asset},
                 )
@@ -1301,7 +1303,8 @@ def update_asset(conn, asset_id, data, image_file, remove_image, additional_imag
             delete_asset_image(p)
         logger.error(f"IntegrityError: {e}")
         return None, (
-            {"error": "A database constraint was violated. Check for duplicate barcode/RFID/serial values."},
+            {"error": ("RFID tag already assigned. Check Inventory and Archived or scan a different tag."
+                       if "assets.rfid_id" in str(e) else "Check for duplicate barcode, RFID or serial values.")},
             400,
             {"asset": asset},
         )
@@ -2130,6 +2133,14 @@ def get_asset_details(conn, asset_id):
             (asset_id,),
         ).fetchone()
 
+    today = datetime.now().date()
+    cutoff = today + timedelta(days=get_maintenance_reminder_lead_days(conn))
+    service_history = conn.execute("""
+        SELECT created_at, action FROM audit_log
+        WHERE target_table = 'assets' AND target_id = ?
+          AND action IN ('marked_calibrated', 'marked_for_maintenance', 'resolved_maintenance')
+        ORDER BY id DESC LIMIT 5
+    """, (asset_id,)).fetchall() if asset["asset_type"] != "consumable" else []
     history_total_count, recent_history = fetch_asset_history(asset_id, DETAILS_RECENT_ACTIVITY_LIMIT, 0, conn)
     additional_images = fetch_asset_images(asset_id, conn)
 
@@ -2138,5 +2149,8 @@ def get_asset_details(conn, asset_id):
         "current_loan": current_loan,
         "recent_history": recent_history,
         "history_total_count": history_total_count,
+        "service_history": service_history,
+        "today": today.isoformat(),
+        "cutoff": cutoff.isoformat(),
         "additional_images": additional_images,
     }, None

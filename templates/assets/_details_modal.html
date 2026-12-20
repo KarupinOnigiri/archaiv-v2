@@ -166,14 +166,30 @@
             {% if asset.asset_type != 'consumable' %}
             <div class="flex items-center justify-between gap-3">
               <span class="text-xs text-base-content/50">Next maintenance due</span>
-              <span class="text-sm font-medium text-right">{{ asset.next_maintenance_due or "-" }}</span>
+              {% set due = asset.next_maintenance_due %}
+              {% set usage = asset.maintenance_interval_checkouts and asset.checkouts_since_maintenance >= asset.maintenance_interval_checkouts %}
+              <span class="text-sm font-medium text-right">
+                {% if due and due <= cutoff %}
+                <span class="record-table-status record-table-status-{{ 'error' if due <= today else 'warning' }}">{{ 'Overdue' if due < today else 'Due today' if due == today else 'Due soon' }}</span>
+                {% endif %}
+                {{ due or "No date set" }}
+              </span>
             </div>
             {% if asset.maintenance_interval_checkouts %}
             <div class="flex items-center justify-between gap-3">
               <span class="text-xs text-base-content/50">Maintenance interval</span>
-              <span class="text-sm font-medium text-right">{{ asset.checkouts_since_maintenance }} / {{ asset.maintenance_interval_checkouts }} checkouts</span>
+              <span class="text-sm font-medium text-right">{% if usage %}<span class="record-table-status record-table-status-error">Service due</span> {% endif %}{{ asset.checkouts_since_maintenance }} / {{ asset.maintenance_interval_checkouts }} checkouts</span>
             </div>
             {% endif %}
+            <details class="text-sm">
+              <summary class="cursor-pointer font-medium">Recent maintenance</summary>
+              {% for event in service_history %}
+              <div class="flex justify-between gap-3 py-1">
+                <span>{{ {'marked_calibrated':'Calibrated', 'marked_for_maintenance':'Sent for maintenance', 'resolved_maintenance':'Maintenance completed'}[event.action] }}</span>
+                <time class="table-secondary text-xs">{{ event.created_at[:16] }}</time>
+              </div>
+              {% else %}<p class="table-secondary text-xs">No service records yet.</p>{% endfor %}
+            </details>
             {% endif %}
             <div class="flex items-center justify-between gap-3">
               <span class="text-xs text-base-content/50">Date added</span>

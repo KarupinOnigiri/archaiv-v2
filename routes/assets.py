@@ -1,3 +1,5 @@
+from urllib.parse import urlsplit
+
 from flask import (
     Blueprint,
     jsonify,
@@ -624,7 +626,11 @@ def edit_asset_submit(id):
     if request.is_json:
         return jsonify(result)
     response = make_response("", 200)
-    response.headers["HX-Redirect"] = "/assets"
+    # Inventory keeps its current filters, sort and offset in the URL.
+    if urlsplit(request.headers.get("HX-Current-URL", "")).path == "/assets":
+        response.headers["HX-Refresh"] = "true"
+    else:
+        response.headers["HX-Redirect"] = "/assets"
     return response
 
 
@@ -1387,6 +1393,9 @@ def asset_details_modal(id):
         current_loan=result["current_loan"],
         recent_history=result["recent_history"],
         history_total_count=result["history_total_count"],
+        service_history=result["service_history"],
+        today=result["today"],
+        cutoff=result["cutoff"],
         additional_images=result["additional_images"],
         upcoming_reservations=upcoming_reservations,
     )
