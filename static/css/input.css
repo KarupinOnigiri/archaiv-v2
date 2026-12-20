@@ -1422,3 +1422,17 @@ html[data-sidebar="light"] #sidebar[data-alarm-feed-live] .nav-live:has(+ #sideb
     justify-content: flex-start;
   }
 }
+
+/* Keep controls in reach on shorter laptop screens. */
+#app-tooltip { max-width: min(20rem, calc(100vw - 1rem)); overflow-wrap: anywhere; }
+.modal-box > .modal-action { gap: .5rem; align-items: center; flex-wrap: wrap; }
+.modal-box > .modal-action > .btn { margin-inline-start: 0; }
+.modal-box > .flex:first-child > h3 { min-width: 0; overflow-wrap: anywhere; }
+.modal-box .btn:disabled, .page-heading .btn:disabled { cursor: not-allowed; }
+[data-reset-filters][aria-busy="true"] { cursor: progress; }
+@media (max-width: 64rem) {
+  .page-heading { flex-wrap: wrap; gap: .75rem; }
+  #reports-date-presets { flex-wrap: wrap; }
+  #notifications-table-container [data-notification-id] { flex-wrap: wrap; gap: .5rem; }
+  #notifications-table-container [data-notification-id] > a:first-of-type { min-width: min(16rem, 80%); }
+}

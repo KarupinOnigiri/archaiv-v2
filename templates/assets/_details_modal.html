@@ -59,7 +59,7 @@
     });
 
     async function cancelAssetReservation(reservationId, btn) {
-      if (!confirm('Cancel this reservation?')) return;
+      if (!await confirmReservationCancel() || !btn.isConnected) return;
       btn.disabled = true;
       try {
         const res = await fetch(`/api/v1/reservations/${reservationId}/cancel`, {

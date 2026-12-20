@@ -2053,6 +2053,17 @@
   <!-- Stack of minimized checkout docks, filled via hx-swap-oob from _checkout_modal.html. body.checkout-panel-open shifts it left while a checkout panel is open so the two don't overlap. -->
   <div id="checkout-docks-tray" class="fixed bottom-4 right-4 z-40 flex flex-col-reverse gap-2 items-end pointer-events-none"></div>
 
+  <dialog id="action-confirmation" class="modal" aria-labelledby="action-title" aria-describedby="action-detail">
+    <form method="dialog" class="modal-box max-w-md">
+      <h3 id="action-title" class="text-lg font-bold"></h3>
+      <p id="action-detail" class="mt-2 text-sm text-base-content/80"></p>
+      <div class="modal-action">
+        <button class="btn btn-sm" value="keep" autofocus>Go back</button>
+        <button class="btn btn-sm btn-error" value="confirm"></button>
+      </div>
+    </form>
+  </dialog>
+
   <!-- Shared "close this checkout?" confirm dialog for the minimized docks - one instance, not a native window.confirm(). -->
   <dialog id="checkout-close-confirm-modal" class="modal">
     <div class="modal-box max-w-sm">

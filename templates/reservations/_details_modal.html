@@ -96,7 +96,7 @@
 // cancelReservationRow being loaded) - this modal can be opened from
 // anywhere the table row link lives, and should work standalone.
 async function cancelReservationFromDetails(id, btn) {
-  if (!confirm('Cancel this reservation?')) return;
+  if (!await confirmReservationCancel() || !btn.isConnected) return;
   btn.disabled = true;
   const errorEl = document.getElementById('reservation-details-error');
   errorEl.textContent = '';

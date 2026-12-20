@@ -298,8 +298,9 @@ function formatDateTime12h(raw, opts) {
     tooltipTarget = null;
   }
 
-  document.addEventListener('mouseover', function (e) {
+  function showTooltip(e) {
     const el = e.target.closest('[data-tooltip]');
+    if (e.type === 'focusin' && !e.target.matches(':focus-visible')) return;
     if (!el || el === tooltipTarget) return;
     const isRail = el.hasAttribute('data-tooltip-rail');
     const showExpanded = el.hasAttribute('data-tooltip-show-expanded');
@@ -309,7 +310,7 @@ function formatDateTime12h(raw, opts) {
     if (tooltipShowTimer) clearTimeout(tooltipShowTimer);
     tooltipShowTimer = setTimeout(function () {
       const text = el.getAttribute('data-tooltip');
-      if (!text) return;
+      if (!text || !el.isConnected || !el.getClientRects().length) return hideTooltip();
       tooltipEl.textContent = text;
       tooltipEl.classList.remove('hidden');
       // Measured AFTER unhiding (position doesn't affect a fixed,
@@ -331,8 +332,8 @@ function formatDateTime12h(raw, opts) {
         // sidebar tabs today always have room to their right already).
         const roomRight = window.innerWidth - rect.right - GAP;
         const left = roomRight >= tw + MARGIN ? rect.right + GAP : rect.left - GAP - tw;
-        tooltipEl.style.top = (rect.top + rect.height / 2 - th / 2) + 'px';
-        tooltipEl.style.left = left + 'px';
+        tooltipEl.style.top = Math.max(MARGIN, Math.min(rect.top + rect.height / 2 - th / 2, innerHeight - th - MARGIN)) + 'px';
+        tooltipEl.style.left = Math.max(MARGIN, Math.min(left, innerWidth - tw - MARGIN)) + 'px';
         tooltipEl.style.transform = '';
         return;
       }
@@ -360,7 +361,12 @@ function formatDateTime12h(raw, opts) {
       tooltipEl.style.left = left + 'px';
       tooltipEl.style.transform = '';
     }, TOOLTIP_SHOW_DELAY_MS);
-  });
+  }
+  document.addEventListener('mouseover', showTooltip);
+  document.addEventListener('focusin', showTooltip);
+  document.addEventListener('focusout', hideTooltip);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideTooltip(); });
+  window.addEventListener('resize', hideTooltip);
 
   document.addEventListener('mouseout', function (e) {
     const el = e.target.closest('[data-tooltip]');
@@ -1324,6 +1330,34 @@ async function removeProfilePhoto() {
   }
 }
 
+// Keep page shortcuts (including Escape to reset filters) out of the confirmation.
+document.getElementById('action-confirmation')?.addEventListener('keydown', event => {
+  event.stopPropagation();
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    event.currentTarget.close('keep');
+  }
+});
+
+function confirmRemoval(title, detail, action) {
+  const dialog = document.getElementById('action-confirmation');
+  if (!dialog || dialog.open) return Promise.resolve(false);
+  dialog.querySelector('#action-title').textContent = title;
+  dialog.querySelector('#action-detail').textContent = detail;
+  dialog.querySelector('[value="confirm"]').textContent = action;
+  dialog.returnValue = '';
+  return new Promise(resolve => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'confirm'), { once: true });
+    dialog.showModal();
+  });
+}
+
+function confirmReservationCancel() {
+  return confirmRemoval('Cancel this reservation?',
+    'This releases the selected tool for this time slot. Other tools in the booking stay reserved.',
+    'Cancel reservation');
+}
+
 function markAllNotificationsRead() {
   fetch('/api/v1/notifications/mark-all-read', {
     method: 'POST',
@@ -1397,6 +1431,18 @@ document.body.addEventListener('htmx:afterSwap', function (evt) {
 
 // Restore the record's focus even if a live table replaced the original row.
 const recordDetailRequests = new WeakMap();
+const busyTables = new WeakMap();
+document.body.addEventListener('htmx:beforeRequest', ({ detail }) => {
+  const { target, xhr, elt } = detail;
+  if (!target?.matches('[data-reset-filters]') || elt === document.body) return;
+  busyTables.set(target, xhr);
+  target.setAttribute('aria-busy', 'true');
+  xhr.addEventListener('loadend', () => {
+    if (busyTables.get(target) !== xhr) return;
+    busyTables.delete(target);
+    target.removeAttribute('aria-busy');
+  }, { once: true });
+});
 document.body.addEventListener('htmx:beforeRequest', (event) => {
   const { elt, target, xhr } = event.detail;
   if (target?.id !== 'modal-container' || !elt.getAttribute('hx-get')?.endsWith('/details-modal')) return;

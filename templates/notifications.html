@@ -182,7 +182,8 @@ function updateClearSelectedBar() {
 async function clearSelectedNotifications() {
   const ids = getSelectedNotificationIds();
   if (ids.length === 0) return;
-  if (!confirm(`Clear ${ids.length} notification${ids.length === 1 ? '' : 's'}? This can't be undone from here.`)) return;
+  if (!await confirmRemoval('Clear selected notifications?',
+      'Remove ' + ids.length + ' selected from your inbox. You cannot undo this.', 'Clear selected')) return;
 
   try {
     const res = await fetch('/api/v1/notifications/clear', {
