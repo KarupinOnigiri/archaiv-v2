@@ -49,11 +49,12 @@
     {{ result_count('reservations-table-container', True) }}
     <div id="reservations-table-container" data-reset-filters="reservations-reset-filters-btn"
          hx-get="/api/v1/reservations"
-         hx-trigger="load, reservations-refreshed from:body"
+         hx-trigger="reservations-refreshed from:body"
          hx-target="#reservations-table-container"
          hx-swap="innerHTML"
          hx-include="#reservations-status-filter{% if staff.role in ["admin", "in_charge"] %}, #reservations-mine-filter{% endif %}"
          hx-vals='{"limit": {{ limit }}, "offset": {{ offset }}}'>
+      {% include "reservations/_table.html" %}
     </div>
   </div>
 </div>

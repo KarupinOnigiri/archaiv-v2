@@ -946,3 +946,15 @@ def test_inventory_page_overflow_menu_is_squircle_not_circle(as_admin):
     html = resp.get_data(as_text=True)
     assert "btn-square rounded-xl" in html
     assert "btn-outline btn-sm btn-circle" not in html
+
+
+def test_edit_refreshes_current_inventory_url(as_admin, asset_id):
+    client, csrf, _ = as_admin
+    response = client.post(
+        f"/api/v1/assets/{asset_id}/edit",
+        data={"name": "Renamed Drill", "condition": "functional"},
+        headers={"X-CSRF-Token": csrf, "HX-Request": "true",
+                 "HX-Current-URL": "http://localhost/assets?q=Drill&offset=20"},
+    )
+    assert response.headers.get("HX-Refresh") == "true"
+    assert "HX-Redirect" not in response.headers

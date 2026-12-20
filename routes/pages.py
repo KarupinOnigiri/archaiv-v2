@@ -411,20 +411,26 @@ def requests_page():
 @login_required
 @feature_required("reservations")
 def reservations_page():
-    """GET - Advance-booking list page shell (see
-    services/reservation_service.py's module docstring sa feature design).
-    Bag-ong reservations gikan ra sa asset's Details modal ("Reserve for
-    Later"), dili gikan ani nga page."""
+    """Render the first page with the same permissions as later HTMX pages."""
+    from services.reservation_service import get_reservations_context
+
     limit, offset, error = parse_pagination_params(request.args)
     if error:
         limit, offset = 20, 0
     status = request.args.get("status", "scheduled")
     if status not in ("scheduled", "fulfilled", "cancelled", "expired", ""):
         status = "scheduled"
-    return render_template(
-        "reservations.html", staff=g.staff, limit=limit, offset=offset,
-        status=status, mine=request.args.get("mine") == "1",
-    )
+    mine = request.args.get("mine") == "1"
+    conn = get_db_connection()
+    try:
+        context, error = get_reservations_context(
+            conn, {"status": status, "mine": "1" if mine else ""}, limit, offset, g.staff
+        )
+    finally:
+        conn.close()
+    if error:
+        return error
+    return render_template("reservations.html", staff=g.staff, status=status, mine=mine, **context)
 
 
 @pages_bp.route("/reports")

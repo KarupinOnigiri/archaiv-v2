@@ -724,3 +724,30 @@ def test_booking_scan_codes_and_ambiguous_suffix(as_admin, conn, asset_id, categ
     conn.commit()
     assert len(scan("14754629")) == 2
     assert scan("missing-tag") == []
+
+
+def test_reservations_first_page_avoids_second_request(as_admin, conn):
+    enable_reservations(conn)
+    client, _, _ = as_admin
+    page = client.get("/reservations?status=scheduled&limit=10")
+    assert page.status_code == 200
+    assert b'data-total-count=' in page.data
+    assert b'load, reservations-refreshed' not in page.data
+    plan = conn.execute(
+        "EXPLAIN QUERY PLAN SELECT id FROM reservations WHERE status = ? "
+        "ORDER BY start_at DESC, id DESC LIMIT 10", ("scheduled",)
+    ).fetchall()
+    assert not any("TEMP B-TREE" in row[-1] for row in plan)
+
+
+def test_search_matches_loan_and_respects_transactions_flag(as_admin, conn, asset_id, member_id):
+    from services.search_service import global_search
+    client, csrf, _ = as_admin
+    session_id = start_session(client, csrf, barcode_of(conn, "members", member_id)).get_json()["checkout_session_id"]
+    code = barcode_of(conn, "assets", asset_id)
+    assert add_item(client, csrf, session_id, code).status_code == 201
+    assert finish(client, csrf, session_id).status_code == 201
+    txn_id = conn.execute("SELECT id FROM transactions WHERE asset_id = ?", (asset_id,)).fetchone()["id"]
+    result = client.get("/api/v1/search", query_string={"q": code})
+    assert f"/transactions/{txn_id}/details-modal".encode() in result.data
+    assert not global_search(conn, f"#{txn_id}", {"role": "admin"}, {"transactions": False})["transactions"]

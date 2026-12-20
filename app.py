@@ -128,6 +128,13 @@ def inject_csrf_token():
     base.html (sidebar, bell, badges) bisan unsa nga page ang gina-render.
     Anonymous/logged-out nga request kay walay staff info, feature_flags
     ra ang naa."""
+    # Auth and feature checks already ran. These fragments receive their
+    # record context from the view and do not use account or sidebar data.
+    if request.endpoint in {"search.global_search", "transactions.view_transactions_table",
+                            "reservations.list_reservations"}:
+        return {}
+    if request.endpoint == "assets.view_assets":
+        return {"feature_flags": get_feature_flags()}
     conn = get_db_connection()
     token = request.cookies.get("session_token")
     if not token:
