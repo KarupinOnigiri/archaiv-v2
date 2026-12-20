@@ -83,7 +83,7 @@
   {% endif %}
 
   <!-- Stat cards -->
-  <!-- Clicking a card jumps the table to that status filter (and turns off "Show archived" first). -->
+  <!-- Clicking a card jumps the table to that status filter (and turns off "Archived" first). -->
   <div id="stat-cards-container"
        class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
        hx-get="/api/v1/assets/stat-cards"
@@ -207,7 +207,7 @@
             </select>
           </div>
 
-          <label id="archived-toggle-label" data-tooltip="Toggle show archived (`)" class="flex items-center gap-2 text-sm cursor-pointer select-none px-2.5 py-1 rounded-full transition-colors {% if show_archived %}text-warning font-semibold bg-warning/10{% else %}text-base-content/70{% endif %}">
+          <label id="archived-toggle-label" data-tooltip="Toggle archived assets (`)" class="flex items-center gap-2 text-sm cursor-pointer select-none px-2.5 py-1 rounded-full transition-colors {% if show_archived %}text-warning font-semibold bg-warning/10{% else %}text-base-content/70{% endif %}">
             <!-- --input-color driven directly on change, not just toggle-warning
                  (see templates/staff/_feature_flags_modal.html's own comment for
                  why) - this toggle's hx-get only swaps #asset-table-container,
@@ -231,7 +231,7 @@
                    hx-indicator="#table-spinner"
                    hx-include="#asset-search, #category-filter, #status-filter, #condition-filter, #deleted-from-filter, #deleted-to-filter, #maintenance-due-filter"
                    hx-vals='{"limit": {{ limit }}, "offset": 0}'>
-            <span id="archived-toggle-text">{% if show_archived %}Viewing archived{% else %}Show archived{% endif %}</span>
+            <span id="archived-toggle-text">Archived</span>
           </label>
 
           <div id="archived-date-filters" class="join rounded-lg transition-shadow {% if not show_archived %}hidden{% endif %}" data-tooltip="Deleted date range">
@@ -715,8 +715,6 @@ document.getElementById('show-archived-toggle').addEventListener('change', funct
   toggleLabel.classList.toggle('bg-warning/10', isArchived);
   toggleLabel.classList.toggle('text-base-content/70', !isArchived);
 
-  document.getElementById('archived-toggle-text').textContent = isArchived ? 'Viewing archived' : 'Show archived';
-
   const card = document.getElementById('assets-card');
   card.classList.toggle('border-warning/70', isArchived);
   card.classList.toggle('border-panel', !isArchived);
@@ -975,7 +973,7 @@ window.pageKeydownHandler = function (e) {
     return;
   }
 
-  // ` - toggle "Show archived" on/off, same as clicking the toggle.
+  // ` - toggle "Archived" on/off, same as clicking the toggle.
   if (!e.altKey && e.key === '`') {
     if (isTypingTarget(e.target) || isModalOpen()) return;
     e.preventDefault();
@@ -1066,7 +1064,7 @@ window.pageKeydownHandler = function (e) {
 // Workaround: the filter row / bulk-actions-bar area renders with an extra
 // gap above the table on a cold page load, but re-triggers correctly to
 // the right spacing after any htmx swap of #asset-table-container (e.g.
-// toggling "Show archived" on then off). Rather than chase the underlying
+// toggling "Archived" on then off). Rather than chase the underlying
 // cause, just replay that exact same swap once, automatically, right after
 // load - using htmx's own request/swap path so it's a real fix, not a
 // visual trick.

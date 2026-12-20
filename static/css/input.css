@@ -559,47 +559,6 @@ html[data-theme="tesda"] .hover\:bg-base-200\/40:hover {
   width: 8rem;
 }
 
-/* The archived date range replaces a much shorter Status select. */
-#assets-card .worklist-toolbar:has(#show-archived-toggle:checked) {
-  column-gap: .5rem;
-  flex-wrap: nowrap;
-
-  #category-filter, #condition-filter {
-    width: 8rem;
-  }
-
-  #archived-toggle-label, #archived-date-filters {
-    flex: none;
-    white-space: nowrap;
-  }
-}
-
-#assets-card .worklist-toolbar:has(#show-archived-toggle:checked) .filter-search {
-  flex-shrink: 1;
-  min-width: 12rem;
-}
-
-/* In the compact panel, keep the archive toggle and dates paired. */
-@container (width < 52rem) {
-  #assets-card .filter-disclosure-toggle[aria-expanded="true"] + .filter-disclosure-fields:has(#show-archived-toggle:checked) {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    width: 100%;
-    gap: .5rem;
-    padding-inline: .5rem;
-    justify-items: start;
-
-    #archived-toggle-label {
-      font-size: .75rem;
-      padding-inline: .25rem;
-      gap: .25rem;
-    }
-
-    #category-filter-wrap { max-width: 100%; }
-    #category-filter { min-width: 0; }
-  }
-}
-
 .worklist-page {
   container-type: inline-size;
 }
