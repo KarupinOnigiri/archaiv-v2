@@ -1,6 +1,5 @@
 """Query-building ug mutation logic para sa routes/reservations.py -
-advance booking sa usa ka specific serialized asset para sa usa ka
-member, nang daan pa.
+one advisory booking per serialized tool, optionally linked by group_id.
 
 Same convention sa ubang *_service modules: matag function mo-dawat ug
 bukas nga `conn`, mobalik ug `(data, error)` - `error` None kung
@@ -43,105 +42,100 @@ from database import sqlite3
 from services.notification_service import create_reservation_cancelled_notification
 from utils.formatters import full_name
 from utils.logger import log_action
-from utils.validators import escape_like_wildcards
+from utils.validators import decimal_scan_hex_suffix, escape_like_wildcards
 
 logger = logging.getLogger(__name__)
 
 VALID_STATUSES = ("scheduled", "fulfilled", "cancelled", "expired")
 
 
+def reservation_conflicts(conn, asset_ids, start_at, end_at):
+    """Check the whole selection in one read, using half-open windows."""
+    slots = ",".join("?" for _ in asset_ids)
+    return conn.execute(
+        f"""SELECT asset_id, MIN(id) AS id FROM reservations
+            WHERE asset_id IN ({slots}) AND status = 'scheduled'
+              AND end_at > ? AND start_at < ?
+            GROUP BY asset_id""",
+        [*asset_ids, start_at, end_at],
+    ).fetchall()
+
+
 def create_reservation(conn, asset_id, member_id, start_at, end_at, staff, notes=None):
-    """I-reserve ang serialized asset para sa member sulod sa [start_at,
-    end_at) - susihon una nga tinuod ang asset, wala pa na-delete, dili
-    consumable; tinuod ang member; balido ang window; ug dili nag-overlap
-    sa laing 'scheduled' nga reservation sa parehas nga asset.
+    """Keep the single-asset service entry point for existing callers."""
+    return create_reservations(conn, [asset_id], member_id, start_at, end_at, staff, notes)
 
-    Returns: tuple (result, error) - 404/400/409 kung napakyas."""
-    asset = conn.execute("SELECT * FROM assets WHERE id = ?", (asset_id,)).fetchone()
-    if asset is None:
-        return None, (jsonify({"error": "Asset not found"}), 404)
-    if asset["deleted_at"] is not None:
-        return None, (jsonify({"error": "Cannot reserve a deleted asset"}), 400)
-    if asset["asset_type"] == "consumable":
-        return None, (jsonify({"error": "Consumables can't be reserved - only serialized assets can"}), 400)
-    if asset["status"] == "maintenance":
-        return None, (jsonify({"error": "This asset is in maintenance and can't be reserved right now"}), 400)
 
-    member = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
-    if member is None:
-        return None, (jsonify({"error": "Member not found"}), 404)
-
+def create_reservations(conn, asset_ids, member_id, start_at, end_at, staff, notes=None):
+    """Serialize the final overlap check and all inserts in one short write transaction."""
     if end_at <= start_at:
-        return None, (jsonify({"error": "end_at must be after start_at"}), 400)
+        return None, (jsonify(error="end_at must be after start_at"), 400)
 
-    overlap = conn.execute(
-        """
-        SELECT id FROM reservations
-        WHERE asset_id = ? AND status = 'scheduled'
-          AND NOT (end_at <= ? OR start_at >= ?)
-        """,
-        (asset_id, start_at, end_at),
-    ).fetchone()
-    if overlap is not None:
-        return None, (
-            jsonify({"error": f"{asset['name']} already has an overlapping reservation", "reservation_id": overlap["id"]}),
-            409,
-        )
-
-    # The SELECT above is just a fast-path/friendly-message check - it holds
-    # no lock, so two staff booking the same window at the same moment could
-    # both pass it (TOCTOU). Closing that: INSERT first (SQLite's WAL mode
-    # serializes writers - this statement now holds the write lock until
-    # commit/rollback, so a concurrent create_reservation() blocks here up to
-    # busy_timeout instead of racing past), then re-check for an overlap a
-    # SECOND time excluding this new row's own id. If a concurrent request
-    # beat us to it and already committed, we now see it and roll back
-    # instead of leaving two overlapping bookings on the same asset.
+    slots = ",".join("?" for _ in asset_ids)
+    conn.execute("BEGIN IMMEDIATE")
     try:
-        cursor = conn.execute(
-            """
-            INSERT INTO reservations (asset_id, member_id, staff_id, start_at, end_at, notes)
-            VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            (asset_id, member_id, staff["id"], start_at, end_at, notes),
+        member = conn.execute("SELECT * FROM members WHERE id = ?", (member_id,)).fetchone()
+        if member is None:
+            return None, (jsonify(error="Member not found"), 404)
+        rows = conn.execute(
+            f"SELECT id, asset_id, name, asset_type, status, deleted_at FROM assets WHERE id IN ({slots})",
+            asset_ids,
         )
-        reservation_id = cursor.lastrowid
+        assets = {row["id"]: row for row in rows}
+        for key in asset_ids:
+            asset = assets.get(key)
+            if asset is None:
+                return None, (jsonify(error="Asset not found"), 404)
+            if asset["deleted_at"] is not None:
+                return None, (jsonify(error="Cannot reserve a deleted asset"), 400)
+            if asset["asset_type"] == "consumable":
+                return None, (jsonify(error="Consumables can't be reserved - only serialized assets can"), 400)
+            if asset["status"] == "maintenance":
+                return None, (jsonify(error=f"{asset['name']} is in maintenance and can't be reserved right now"), 400)
 
-        overlap = conn.execute(
-            """
-            SELECT id FROM reservations
-            WHERE asset_id = ? AND status = 'scheduled' AND id != ?
-              AND NOT (end_at <= ? OR start_at >= ?)
-            """,
-            (asset_id, reservation_id, start_at, end_at),
-        ).fetchone()
-        if overlap is not None:
-            conn.rollback()
-            return None, (
-                jsonify(
-                    {"error": f"{asset['name']} already has an overlapping reservation", "reservation_id": overlap["id"]}
-                ),
-                409,
+        conflicts = reservation_conflicts(conn, asset_ids, start_at, end_at)
+        if conflicts:
+            first = conflicts[0]
+            name = assets[first["asset_id"]]["name"]
+            return None, (jsonify(
+                error=f"{name} already has an overlapping reservation",
+                reservation_id=first["id"], conflicts=[row["asset_id"] for row in conflicts],
+            ), 409)
+
+        member_name = full_name(member["first_name"], member["last_name"], member["middle_name"], member["suffix"])
+        ids = []
+        audit = []
+        for key in asset_ids:
+            asset = assets[key]
+            cursor = conn.execute(
+                """INSERT INTO reservations (asset_id, member_id, staff_id, start_at, end_at, notes)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (key, member_id, staff["id"], start_at, end_at, notes),
             )
-
+            ids.append(cursor.lastrowid)
+            audit.append((
+                staff["id"], cursor.lastrowid, f"{asset['asset_id']} - {asset['name']} for {member_name}",
+                f"Reserved {asset['asset_id']} for {member_name}, {start_at} to {end_at}",
+            ))
+        result = {"message": "Reservation created", "id": ids[0]}
+        if len(ids) > 1:
+            # The first row's immutable ID is the shared booking reference.
+            conn.execute(f"UPDATE reservations SET group_id = ? WHERE id IN ({slots})", [ids[0], *ids])
+            result.update(group_id=ids[0], reservation_ids=ids)
+        # log_action commits on each call. Keep all per-tool audit rows atomic here.
+        conn.executemany(
+            """INSERT INTO audit_log (staff_id, action, target_table, target_id, target_name, details)
+               VALUES (?, 'created_reservation', 'reservations', ?, ?, ?)""",
+            audit,
+        )
         conn.commit()
-    except sqlite3.IntegrityError as e:
-        conn.rollback()
-        logger.error(f"IntegrityError: {e}")
-        return None, (jsonify({"error": "A database constraint was violated."}), 400)
-
-    member_name = full_name(member["first_name"], member["last_name"], member["middle_name"], member["suffix"])
-    log_action(
-        conn=conn,
-        staff_id=staff["id"],
-        action="created_reservation",
-        target_table="reservations",
-        target_id=reservation_id,
-        target_name=f"{asset['asset_id']} - {asset['name']} for {member_name}",
-        details=f"Reserved {asset['asset_id']} for {member_name}, {start_at} to {end_at}",
-    )
-
-    return {"message": "Reservation created", "id": reservation_id}, None
+        return result, None
+    except sqlite3.IntegrityError as exc:
+        logger.error("Reservation constraint failed: %s", exc)
+        return None, (jsonify(error="A database constraint was violated."), 400)
+    finally:
+        if conn.in_transaction:
+            conn.rollback()
 
 
 def fulfill_matching_reservation(conn, asset_id, member_id, transaction_id):
@@ -278,7 +272,7 @@ def get_reservations_context(conn, args, limit, offset, staff):
         JOIN staff AS booked_by ON reservations.staff_id = booked_by.id
         LEFT JOIN staff AS cancelled_by ON reservations.cancelled_by_staff_id = cancelled_by.id
         {where_sql}
-        ORDER BY reservations.start_at DESC
+        ORDER BY reservations.start_at DESC, reservations.id DESC
         LIMIT ? OFFSET ?
         """,
         params + [limit, offset],
@@ -324,6 +318,12 @@ def get_reservation_details(conn, reservation_id, staff):
         return None, (jsonify({"error": "You can only view your own reservations"}), 403)
 
     result = dict(row)
+    if row["group_id"] is not None:
+        result["group_items"] = [dict(item) for item in conn.execute(
+            """SELECT a.name, a.asset_id, r.status FROM reservations r JOIN assets a ON a.id = r.asset_id
+               WHERE r.group_id = ? AND r.staff_id = ? AND r.member_id = ? ORDER BY r.id""",
+            (row["group_id"], row["staff_id"], row["member_id"]),
+        )]
     result["fulfilled_transaction"] = None
     if row["fulfilled_transaction_id"] is not None:
         txn = conn.execute(
@@ -356,6 +356,19 @@ def get_upcoming_reservations_for_asset(conn, asset_id, limit=5):
         (asset_id, limit),
     ).fetchall()
     return [dict(r) for r in rows]
+
+
+def scan_reservable_asset(conn, code):
+    """Return at most two matches so ambiguous scans never silently select a tool."""
+    suffix = decimal_scan_hex_suffix(code) if code.isascii() else None
+    rows = conn.execute(
+        """SELECT id, asset_id, name, status FROM assets
+           WHERE deleted_at IS NULL AND asset_type != 'consumable' AND status != 'maintenance'
+             AND (UPPER(asset_id) = ? OR UPPER(barcode_id) = ? OR UPPER(rfid_id) = ?
+                  OR UPPER(rfid_id) LIKE '%' || ?) LIMIT 2""",
+        (code.upper(), code.upper(), code.upper(), suffix),
+    )
+    return [dict(row) for row in rows]
 
 
 def search_reservable_assets(conn, q, limit=30):

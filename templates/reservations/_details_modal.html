@@ -44,6 +44,19 @@
         <span class="text-base-content/50">Booked on</span>
         <span class="font-medium">{{ r.created_at | format_date }}</span>
       </div>
+      {% if r.group_id %}
+      <div class="border-t border-base-300 pt-3">
+        <h4 class="font-semibold mb-2">Group #{{ r.group_id }} · {{ r.group_items|length }} tools</h4>
+        <ul class="max-h-40 overflow-y-auto">
+          {% for item in r.group_items %}
+          <li class="flex items-center justify-between gap-2 py-1">
+            <span>{{ item.name }} · {{ item.asset_id }}</span>
+            <span class="record-table-status">{{ item.status|capitalize }}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
       {% if r.notes %}
       <div class="pt-2 border-t border-base-300">
         <span class="text-base-content/50 block mb-1">Notes</span>

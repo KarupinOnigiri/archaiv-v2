@@ -23,7 +23,7 @@
         <button type="button" class="text-left link link-hover font-medium" hx-get="/api/v1/assets/{{ r.asset_id }}/details-modal" hx-target="#modal-container" hx-swap="beforeend">
           {{ r.asset_name }}
         </button>
-        <p class="text-xs text-base-content/40">{{ r.asset_code }}</p>
+        <p class="text-xs text-base-content/40">{{ r.asset_code }}{% if r.group_id %} · <strong class="table-secondary">Group #{{ r.group_id }}</strong>{% endif %}</p>
       </td>
       <td role="cell" data-label="Member" class="py-2 text-sm">{{ full_name(r.first_name, r.last_name, r.middle_name, r.suffix) }}</td>
       <td role="cell" data-label="Window" class="py-2 text-sm text-base-content/70">{{ r.start_at | format_date }} &ndash; {{ r.end_at | format_date }}</td>

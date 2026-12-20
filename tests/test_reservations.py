@@ -464,7 +464,7 @@ def test_upcoming_reservations_for_asset(conn, asset_id, member_id, admin_id):
 def test_concurrent_overlapping_reservations_only_one_succeeds(conn, asset_id, member_id, admin_id):
     """Two staff booking the same overlapping window on the same asset at
     the same instant must not both succeed - regression test for the
-    insert-then-reverify race fix in create_reservation()."""
+    atomic overlap check in create_reservations()."""
     enable_reservations(conn)
     staff = conn.execute("SELECT * FROM staff WHERE id = ?", (admin_id,)).fetchone()
 
@@ -645,3 +645,82 @@ def test_reservation_details_modal_forbidden_for_other_tool_keepers_booking(
 
     resp = second_client.get(f"/api/v1/reservations/{reservation_id}/details-modal")
     assert resp.status_code == 403
+
+
+def test_group_partial_checkout_and_individual_cancel(as_admin, conn, asset_id, member_id, category_id):
+    enable_reservations(conn)
+    client, csrf, _ = as_admin
+    other = make_asset(conn, category_id, name="Second tool")
+    headers = {"X-CSRF-Token": csrf}
+    payload = dict(asset_ids=[asset_id, other], member_id=member_id, start_at=START, end_at=END)
+    response = client.post("/api/v1/reservations", json=payload, headers=headers)
+    assert response.status_code == 201
+    result = response.get_json()
+    first, second = result["reservation_ids"]
+    assert result["group_id"] == first
+    rows = conn.execute("SELECT group_id FROM reservations ORDER BY id").fetchall()
+    assert [r["group_id"] for r in rows] == [first, first]
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='created_reservation'").fetchone()[0] == 2
+    session = start_session(client, csrf, barcode_of(conn, "members", member_id)).get_json()["checkout_session_id"]
+    add_item(client, csrf, session, barcode_of(conn, "assets", asset_id))
+    assert finish(client, csrf, session).status_code == 201
+    statuses = [r[0] for r in conn.execute("SELECT status FROM reservations ORDER BY id")]
+    assert statuses == ["fulfilled", "scheduled"]
+    assert client.post(f"/api/v1/reservations/{second}/cancel", headers=headers).status_code == 200
+    details = client.get(f"/api/v1/reservations/{first}/details-modal").get_data(as_text=True)
+    assert f"Group #{first}" in details and "Second tool" in details and "Cancelled" in details
+    assert conn.execute("SELECT status FROM reservations WHERE id=?", (first,)).fetchone()[0] == "fulfilled"
+
+
+def test_group_rechecks_availability_and_rejects_invalid_selection(as_admin, conn, asset_id, member_id, category_id):
+    enable_reservations(conn)
+    client, csrf, _ = as_admin
+    other = make_asset(conn, category_id, name="Already booked")
+    headers = {"X-CSRF-Token": csrf}
+    common = dict(member_id=member_id, start_at=START, end_at=END)
+    group = dict(common, asset_ids=[asset_id, other])
+    url = "/api/v1/reservations"
+    for ids in ([], [asset_id, str(asset_id)], [True], [[1]], [0], "1", list(range(1, 102))):
+        assert client.post(url, json=dict(common, asset_ids=ids), headers=headers).status_code == 400
+    assert client.post(url + "/availability", json=group, headers=headers).get_json()["conflicts"] == []
+    assert client.post(url, json=dict(common, asset_id=other), headers=headers).status_code == 201
+    response = client.post(url, json=group, headers=headers)
+    assert response.status_code == 409
+    assert response.get_json()["conflicts"] == [other]
+    assert client.post(url + "/availability", json=group, headers=headers).get_json()["conflicts"] == [other]
+    assert conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0] == 1
+    assert conn.execute("SELECT group_id FROM reservations").fetchone()[0] is None
+
+
+def test_group_rolls_back_on_late_insert_error(as_admin, conn, asset_id, member_id, category_id):
+    enable_reservations(conn)
+    client, csrf, _ = as_admin
+    other = make_asset(conn, category_id, name="Second tool")
+    conn.execute(f"""CREATE TRIGGER fail_second BEFORE INSERT ON reservations
+                     WHEN NEW.asset_id = {other} BEGIN SELECT RAISE(ABORT, 'test'); END""")
+    conn.commit()
+    response = client.post(
+        "/api/v1/reservations", headers={"X-CSRF-Token": csrf},
+        json=dict(member_id=member_id, asset_ids=[asset_id, other], start_at=START, end_at=END),
+    )
+    assert response.status_code == 400
+    assert conn.execute("SELECT COUNT(*) FROM reservations").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM audit_log WHERE action='created_reservation'").fetchone()[0] == 0
+
+
+def test_booking_scan_codes_and_ambiguous_suffix(as_admin, conn, asset_id, category_id):
+    enable_reservations(conn)
+    client, _, _ = as_admin
+    conn.execute("UPDATE assets SET rfid_id='AB12E12345' WHERE id=?", (asset_id,))
+    conn.commit()
+
+    def scan(code):
+        return client.get("/api/v1/reservations/browse-assets", query_string={"q": code, "scan": 1}).get_json()["assets"]
+
+    for code in (barcode_of(conn, "assets", asset_id), "ab12e12345", "14754629"):
+        assert [a["id"] for a in scan(code)] == [asset_id]
+    other = make_asset(conn, category_id, name="Similar tag")
+    conn.execute("UPDATE assets SET rfid_id='CA12E12345' WHERE id=?", (other,))
+    conn.commit()
+    assert len(scan("14754629")) == 2
+    assert scan("missing-tag") == []

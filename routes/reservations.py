@@ -1,7 +1,4 @@
-"""Advance booking sa usa ka specific asset para sa usa ka member - see
-services/reservation_service.py's module docstring sa full design
-(especially ngano wala ni ga-touch sa assets.status, ug ang v1
-advisory-only scope decision)."""
+"""Advance reservations for one or more serialized tools. Bookings are advisory."""
 
 from flask import Blueprint, jsonify, g, request, render_template
 from database import get_db_connection, get_json_or_error
@@ -28,10 +25,7 @@ VALID_STATUSES = reservation_service.VALID_STATUSES
 @reservations_bp.route("/reservations/new-form")
 @login_required
 def new_reservation_form():
-    """GET - modal shell para sa Reservations page's "New Reservation"
-    button - asset picker (search/browse) una, dayon mo-swap ngadto sa
-    reserve_form's own modal human mapili ang asset."""
-    return render_template("reservations/_new_reservation_modal.html")
+    return render_template("reservations/_reserve_modal.html", asset=None)
 
 
 @reservations_bp.route("/reservations/browse-assets")
@@ -42,7 +36,12 @@ def browse_reservable_assets():
     q = request.args.get("q", "")
     conn = get_db_connection()
     try:
-        assets = reservation_service.search_reservable_assets(conn, q)
+        if request.args.get("scan") == "1":
+            if not q.strip() or len(q) > 256:
+                return jsonify(error="Invalid scan"), 400
+            assets = reservation_service.scan_reservable_asset(conn, q.strip())
+        else:
+            assets = reservation_service.search_reservable_assets(conn, q)
     finally:
         conn.close()
     return jsonify({"assets": assets})
@@ -58,7 +57,7 @@ def reserve_form(id):
         asset = conn.execute("SELECT * FROM assets WHERE id = ?", (id,)).fetchone()
     finally:
         conn.close()
-    if asset is None:
+    if asset is None or asset["deleted_at"] is not None:
         return jsonify({"error": "Asset not found"}), 404
     if asset["asset_type"] == "consumable":
         return jsonify({"error": "Consumables can't be reserved"}), 400
@@ -67,36 +66,73 @@ def reserve_form(id):
     return render_template("reservations/_reserve_modal.html", asset=asset, error=None)
 
 
+def _valid_id(value):
+    return (isinstance(value, (int, str)) and str(value).isascii() and str(value).isdigit()
+            and len(str(value)) <= 19 and 0 < int(value) <= 2**63 - 1)
+
+
+def _selection(data):
+    if not isinstance(data, dict):
+        return None, (jsonify(error="Expected a reservation object"), 400)
+    if "asset_ids" in data and "asset_id" in data:
+        return None, (jsonify(error="Use either asset_id or asset_ids"), 400)
+    ids = data.get("asset_ids", [data.get("asset_id")])
+    if not isinstance(ids, list) or not 1 <= len(ids) <= 100 or not all(map(_valid_id, ids)):
+        return None, (jsonify(error="Select 1 to 100 valid tools"), 400)
+    ids = list(map(int, ids))
+    if len(set(ids)) != len(ids):
+        return None, (jsonify(error="Each tool may be selected only once"), 400)
+    for key in ("start_at", "end_at"):
+        if not isinstance(data.get(key), str) or not data[key]:
+            return None, (jsonify(error=f"Missing required field: {key}"), 400)
+        error = validate_date_string(data[key], key)
+        if error:
+            return None, error
+    if data["end_at"] <= data["start_at"]:
+        return None, (jsonify(error="end_at must be after start_at"), 400)
+    return (ids, data["start_at"], data["end_at"]), None
+
+
+@reservations_bp.route("/reservations/availability", methods=["POST"])
+@login_required
+def reservation_availability():
+    data, error = get_json_or_error()
+    if error:
+        return error
+    selection, error = _selection(data)
+    if error:
+        return error
+    conn = get_db_connection()
+    try:
+        rows = reservation_service.reservation_conflicts(conn, *selection)
+        return jsonify(conflicts=[row["asset_id"] for row in rows])
+    finally:
+        conn.close()
+
+
 @reservations_bp.route("/reservations", methods=["POST"])
 @limiter.limit("20 per minute")
 @login_required
 def create_reservation():
-    """POST - mag-create ug bag-ong reservation. Delegates to
-    reservation_service.create_reservation() after validating required
-    fields ug date strings."""
+    """Accept the original asset_id or a list of asset_ids for the same member and window."""
     data, error = get_json_or_error()
     if error:
         return error
 
-    asset_id = data.get("asset_id")
+    selection, error = _selection(data)
+    if error:
+        return error
     member_id = data.get("member_id")
-    start_at = data.get("start_at")
-    end_at = data.get("end_at")
+    if not _valid_id(member_id):
+        return jsonify(error="Missing or invalid member_id"), 400
     notes = data.get("notes")
-
-    for field, value in (("asset_id", asset_id), ("member_id", member_id), ("start_at", start_at), ("end_at", end_at)):
-        if not value:
-            return jsonify({"error": f"Missing required field: {field}"}), 400
-
-    for field, value in (("start_at", start_at), ("end_at", end_at)):
-        date_error = validate_date_string(value, field)
-        if date_error:
-            return date_error
-
+    if notes is not None and not isinstance(notes, str):
+        return jsonify(error="Invalid notes"), 400
+    asset_ids, start_at, end_at = selection
     conn = get_db_connection()
     try:
-        result, error = reservation_service.create_reservation(
-            conn, asset_id, member_id, start_at, end_at, g.staff, notes
+        result, error = reservation_service.create_reservations(
+            conn, asset_ids, int(member_id), start_at, end_at, g.staff, notes
         )
     finally:
         conn.close()
