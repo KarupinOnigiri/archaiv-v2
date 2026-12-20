@@ -1,4 +1,7 @@
 """Real online backups, always confined to a disposable database and directory."""
+import subprocess
+import sys
+
 import pytest
 
 import backup_db
@@ -98,3 +101,39 @@ def test_upgrade_rehearsal_preserves_pre_phase_data(conn, asset_id, member_id):
     assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
     assert conn.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()[0] == 0
+
+
+def test_crash_during_loan_and_interrupted_restore(isolated, tmp_path, conn, asset_id, member_id,
+                                                    monkeypatch):
+    from tools import recovery
+
+    # Exit a separate SQLite writer mid-loan without rollback or cleanup.
+    writer = """
+import os, sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("PRAGMA foreign_keys=ON")
+db.execute("UPDATE assets SET status='borrowed' WHERE id=?", (sys.argv[2],))
+db.execute("INSERT INTO transactions(asset_id,member_id) VALUES (?,?)", sys.argv[2:])
+os._exit(23)
+"""
+    result = subprocess.run([sys.executable, "-c", writer, str(database.DB_PATH),
+                             str(asset_id), str(member_id)], timeout=15)
+    assert result.returncode == 23
+    assert conn.execute("SELECT status FROM assets WHERE id=?", (asset_id,)).fetchone()[0] == "available"
+    assert conn.execute("SELECT count(*) FROM transactions").fetchone()[0] == 0
+    assert conn.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
+
+    source, snapshot, stage = (tmp_path / name for name in ("source", "copy", "stage"))
+    source.mkdir()
+    recovery.prepare("snapshot", snapshot, source, backup_db, "test")
+
+    def interrupted(*args):
+        raise OSError("simulated disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(recovery, "copy_uploads", interrupted)
+        with pytest.raises(OSError, match="disk full"):
+            recovery.prepare("stage", stage, snapshot, backup_db)
+    assert not stage.exists()
+    recovery.prepare("stage", stage, snapshot, backup_db)
+    backup_db.verify_database(stage / "instance/toolroom.db")
