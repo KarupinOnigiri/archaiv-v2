@@ -23,6 +23,7 @@
 #                                      # either way) for what you're
 #                                      # relying on instead
 set -euo pipefail
+umask 077
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$(dirname "$SCRIPT_DIR")"
@@ -99,10 +100,7 @@ else
     echo "    BACK THIS UP SOMEWHERE OTHER THAN THIS SD CARD -- if the"
     echo "    card fails and you don't have it, the database is"
     echo "    permanently unreadable, encryption doesn't have a"
-    echo "    recovery path by design. It's also in .env right now:"
-    echo ""
-    echo "        ${DB_KEY_VALUE}"
-    echo ""
+    echo "    recovery path by design. Save .env in a private offline location."
   fi
 
   chmod 600 "$APP_DIR/.env"

@@ -32,10 +32,7 @@ FEEDBACK_IMAGE_MAX_DIMENSION = 1920
 
 
 def _save_resized_image(file_storage, absolute_path, ext, max_dimension):
-    """I-downscale ug i-save pag-usab ang gi-upload nga hulagway; kung
-    mapakyas ang Pillow, mo-fallback sa plain save nga walay resize.
-
-    Returns: None - direct write sa absolute_path, errors i-log ra."""
+    """Only publish decoded images. Never fall back to copying raw upload bytes."""
     try:
         file_storage.stream.seek(0)
         with Image.open(file_storage.stream) as img:
@@ -50,10 +47,14 @@ def _save_resized_image(file_storage, absolute_path, ext, max_dimension):
                 else {"optimize": True}
             )
             img.save(absolute_path, **save_kwargs)
-    except Exception as e:
-        logger.warning(f"Image resize failed for {absolute_path}, saving original: {e}")
-        file_storage.stream.seek(0)
-        file_storage.save(absolute_path)
+        return True
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError, EOFError):
+        logger.warning("Image decode or save failed")
+        try:
+            os.remove(absolute_path)
+        except FileNotFoundError:
+            pass
+        return False
     finally:
         file_storage.stream.seek(0)
 
@@ -91,9 +92,11 @@ def validate_image_upload(file_storage):
 
     try:
         with Image.open(file_storage.stream) as img:
+            if img.format not in ("JPEG", "PNG", "WEBP"):
+                return "Image must be JPEG, PNG or WebP"
             img.verify()
     # SyntaxError too - Pillow's PNG decoder raises it for corrupt chunk data.
-    except (UnidentifiedImageError, OSError, SyntaxError):
+    except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         return "File is not a valid image"
     finally:
         file_storage.stream.seek(0)
@@ -135,7 +138,8 @@ def save_asset_image(file_storage, asset_code):
     relative_path = os.path.join(ASSET_IMAGE_SUBDIR, filename).replace(os.sep, "/")
     absolute_path = os.path.join(ASSET_IMAGE_DIR, filename)
 
-    _save_resized_image(file_storage, absolute_path, ext, ASSET_IMAGE_MAX_DIMENSION)
+    if not _save_resized_image(file_storage, absolute_path, ext, ASSET_IMAGE_MAX_DIMENSION):
+        return None, "Could not process this image. Check the file and available storage."
     _save_thumbnail(absolute_path)
     return relative_path, None
 
@@ -159,7 +163,8 @@ def save_staff_photo(file_storage, staff_username):
     relative_path = os.path.join(STAFF_PHOTO_SUBDIR, filename).replace(os.sep, "/")
     absolute_path = os.path.join(STAFF_PHOTO_DIR, filename)
 
-    _save_resized_image(file_storage, absolute_path, ext, STAFF_PHOTO_MAX_DIMENSION)
+    if not _save_resized_image(file_storage, absolute_path, ext, STAFF_PHOTO_MAX_DIMENSION):
+        return None, "Could not process this image. Check the file and available storage."
     _save_thumbnail(absolute_path)
     return relative_path, None
 
@@ -178,7 +183,8 @@ def save_feedback_screenshot(file_storage, report_id):
     relative_path = os.path.join(FEEDBACK_IMAGE_SUBDIR, filename).replace(os.sep, "/")
     absolute_path = os.path.join(FEEDBACK_IMAGE_DIR, filename)
 
-    _save_resized_image(file_storage, absolute_path, ext, FEEDBACK_IMAGE_MAX_DIMENSION)
+    if not _save_resized_image(file_storage, absolute_path, ext, FEEDBACK_IMAGE_MAX_DIMENSION):
+        return None, "Could not process this image. Check the file and available storage."
     return relative_path, None
 
 
