@@ -350,7 +350,7 @@
 
 <div id="modal-container"></div>
 
-<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+
 
 <style>
 .htmx-indicator { opacity: 0; }
@@ -824,6 +824,8 @@ async function fetchMonitoringTrends(page = RFID_TABLE_STATE.page, size = RFID_T
       drawRfidResponseTable();
       return;
     }
+    await window.loadCharts();
+    if (!view.isConnected || controller.signal.aborted) return;
     view.cachedCharts = data;
     renderDailyVolumeChart(data.daily_volume);
     renderHourlyChart(data.hourly_distribution);

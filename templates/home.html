@@ -440,7 +440,7 @@
 
 <div id="modal-container"></div>
 
-<script src="{{ url_for('static', filename='js/chart.min.js') }}"></script>
+
 <script>
 // # # # Relative timestamps for the Recent Activity feed -----------------
 // Formatted client-side ("5m ago" etc.) rather than fixed server-side, so it
@@ -519,7 +519,7 @@ function dashThemeColor(varName) {
 }
 function dashRenderStatusChart() {
   const canvas = document.getElementById('dash-status-chart');
-  if (!canvas) return;
+  if (!canvas || !window.Chart) return;
   if (window.__dashStatusChart) {
     window.__dashStatusChart.destroy();
   }
@@ -573,7 +573,19 @@ function dashRenderStatusChart() {
     },
   });
 }
-dashRenderStatusChart();
+// Paint the counts and actions first. The canvas may disappear during navigation.
+(function (canvas) {
+  if (!canvas) return;
+  requestAnimationFrame(() => requestAnimationFrame(async () => {
+    if (!canvas.isConnected) return;
+    try {
+      await window.loadCharts();
+      if (canvas.isConnected) dashRenderStatusChart();
+    } catch {
+      if (canvas.isConnected) canvas.hidden = true;
+    }
+  }));
+})(document.getElementById('dash-status-chart'));
 
 // --- Keyboard shortcuts (Dashboard) ---
 // Alt+N/Alt+R mirror Transactions' checkout/return shortcuts; Alt+M/Alt+A mirror

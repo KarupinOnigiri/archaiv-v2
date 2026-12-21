@@ -79,6 +79,7 @@ def assets_page():
     refresh, dili default lang."""
     conn = get_db_connection()
     stats = asset_service.get_asset_stat_cards(conn)
+    g.inventory_badges = stats["stat_maintenance_due_soon"], stats["stat_maintenance_overdue"]
     # get_assets_table_context() only returns table/pagination state, not lookup
     # data, so without this the category dropdown stayed empty until an htmx swap.
     categories = conn.execute(
@@ -206,6 +207,7 @@ def transactions_page():
     # "Overdue" = same condition as get_transactions_table_context()'s
     # is_overdue column: still borrowed, past due date.
     stats = transaction_service.get_transaction_stat_cards(conn)
+    g.loan_badges = stats["stat_borrowed"], stats["stat_overdue"]
 
     # Only set when arriving via a notification's "open" link (?member_id=<id>);
     # looked up here so transactions.html can show whose loans are filtered.
@@ -490,6 +492,7 @@ def system_page():
             row["member_type"]: row["max_concurrent_loans"]
             for row in staff_service.get_loan_limits(conn)
         }
+        settings_service.preload_display_settings(conn)
         feature_flags_all = settings_service.get_feature_flags(conn)
         enabled_feature_labels = [
             settings_service.get_feature_label(name)

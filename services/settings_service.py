@@ -4,6 +4,8 @@ app_settings table. Kung wala pa ang row, mo-fallback ra sa hardcoded
 default dinhi, para dili mag-crash ang bag-o/wala pa na-migrate nga install.
 """
 
+from flask import g, has_request_context
+
 from database import get_db_connection
 
 # Sentinel for "locked with no expiry" in staff.locked_until, without a schema change.
@@ -65,6 +67,17 @@ FEATURE_FLAGS = {
 }
 
 
+def preload_display_settings(conn):
+    """One snapshot for the read-only System page, after authorization."""
+    g.display_settings = {r["key"]: r for r in conn.execute("SELECT key, value FROM app_settings")}
+
+
+def _setting_row(conn, key):
+    if has_request_context() and hasattr(g, "display_settings"):
+        return g.display_settings.get(key)
+    return conn.execute("SELECT value FROM app_settings WHERE key = ?", (key,)).fetchone()
+
+
 def get_setting_int(key, conn=None):
     """Pangitaon ang numero nga setting base sa key, mo-fallback sa
     DEFAULT_SETTINGS kung wala/dili ma-parse. Gigamit sa tanang get_X_*
@@ -75,9 +88,7 @@ def get_setting_int(key, conn=None):
     if owns_conn:
         conn = get_db_connection()
     try:
-        row = conn.execute(
-            "SELECT value FROM app_settings WHERE key = ?", (key,)
-        ).fetchone()
+        row = _setting_row(conn, key)
         if row is None:
             return DEFAULT_SETTINGS[key]
         try:
@@ -187,9 +198,7 @@ def get_setting_bool(key, conn=None, default=True):
     if owns_conn:
         conn = get_db_connection()
     try:
-        row = conn.execute(
-            "SELECT value FROM app_settings WHERE key = ?", (key,)
-        ).fetchone()
+        row = _setting_row(conn, key)
         if row is None:
             return DEFAULT_FEATURE_FLAGS.get(key, default)
         return row["value"] == "1"
@@ -223,9 +232,7 @@ def get_setting_str(key, conn=None, default=""):
     if owns_conn:
         conn = get_db_connection()
     try:
-        row = conn.execute(
-            "SELECT value FROM app_settings WHERE key = ?", (key,)
-        ).fetchone()
+        row = _setting_row(conn, key)
         if row is None or not row["value"]:
             return default
         return row["value"]
@@ -284,8 +291,9 @@ def get_feature_flags(conn=None):
     if owns_conn:
         conn = get_db_connection()
     try:
-        values = {row["key"]: row["value"] == "1" for row in
-                  conn.execute("SELECT key, value FROM app_settings")}
+        rows = (g.display_settings.values() if has_request_context() and hasattr(g, "display_settings")
+                else conn.execute("SELECT key, value FROM app_settings"))
+        values = {row["key"]: row["value"] == "1" for row in rows}
         return {
             name: values.get(key, DEFAULT_FEATURE_FLAGS.get(key, True))
             for name, (key, _label) in FEATURE_FLAGS.items()

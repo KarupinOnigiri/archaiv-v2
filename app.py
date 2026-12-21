@@ -131,7 +131,8 @@ def inject_csrf_token():
     # Auth and feature checks already ran. These fragments receive their
     # record context from the view and do not use account or sidebar data.
     if request.endpoint in {"search.global_search", "transactions.view_transactions_table",
-                            "reservations.list_reservations"}:
+                            "reservations.list_reservations", "transactions.checkout_start_form",
+                            "transactions.return_scan_form"}:
         return {}
     if request.endpoint == "assets.view_assets":
         return {"feature_flags": get_feature_flags()}
@@ -198,13 +199,25 @@ def inject_csrf_token():
         if render_shell and staff_member["role"] in MONITORING_VIEW_ROLES and feature_flags["monitoring"]
         else 0
     )
+    # A boosted visit keeps the existing application shell. History restores
+    # and ordinary GETs must still return a complete document.
+    sidebar_visit = bool(
+        render_shell and request.headers.get("HX-Boosted") == "true"
+        and request.headers.get("HX-Target") == "main-content"
+        and request.headers.get("HX-History-Restore-Request") != "true"
+    )
     # Only page navigation renders the sidebar.
     nav_borrowed = nav_loan_overdue = nav_scheduled = 0
     nav_maintenance = nav_service_overdue = 0
     if render_shell:
         if feature_flags["assets"]:
-            nav_maintenance, nav_service_overdue = get_maintenance_badge_counts(conn)
-        if feature_flags["transactions"]:
+            if hasattr(g, "inventory_badges"):
+                nav_maintenance, nav_service_overdue = g.inventory_badges
+            else:
+                nav_maintenance, nav_service_overdue = get_maintenance_badge_counts(conn)
+        if feature_flags["transactions"] and hasattr(g, "loan_badges"):
+            nav_borrowed, nav_loan_overdue = g.loan_badges
+        elif feature_flags["transactions"]:
             nav_borrowed, nav_loan_overdue = conn.execute("""
                 SELECT COUNT(*), COUNT(*) FILTER (WHERE due_date < datetime('now', 'localtime'))
                 FROM transactions WHERE status = 'borrowed'
@@ -220,6 +233,7 @@ def inject_csrf_token():
     conn.close()
 
     return {
+        "sidebar_visit": sidebar_visit,
         "csrf_token": staff_member["csrf_token"] if staff_member else "",
         "feature_flags": feature_flags,
         "staff_first_name": staff_member["first_name"] if staff_member else "",
@@ -284,6 +298,9 @@ app.register_blueprint(pages_bp)
 def cache_uploaded_files_aggressively(response):
     """Ang na-upload nga files naay bag-ong filename matag beses, so safe
     ra ang long-term caching."""
+    if request.endpoint == "home" or request.blueprint == "pages":
+        response.vary.update(("HX-Boosted", "HX-Target", "HX-History-Restore-Request"))
+        response.headers["Cache-Control"] = "private, no-store"
     if request.path.startswith("/static/uploads/"):
         response.headers["Cache-Control"] = "public, max-age=2592000, immutable"
     return response

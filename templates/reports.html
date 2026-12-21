@@ -51,7 +51,6 @@
        /api/v1/stats/layout decides what's shown/ordered (applyReportLayout below),
        keeping role visibility in one place instead of duplicated Jinja checks. -->
   <div id="reports-widgets" class="grid grid-cols-1 xl:grid-cols-2 gap-4"
-       data-chart-script="{{ asset_url('js/chart.min.js') }}"
        data-pdf-script="{{ asset_url('js/jspdf.umd.min.js') }}">
 
     <!-- Summary KPIs -->
@@ -488,7 +487,7 @@ function themeColor(varName) {
 var REPORT_CHARTS = {}; // elId -> Chart instance, so a refetch can destroy-and-recreate instead of leaking canvases
 var REPORT_LAST_ROWS = {}; // elId -> last-rendered rows, reused by the PDF export builder below
 var REPORT_CHART_OPTIONS = {};
-var REPORT_SCRIPT_LOADS = new Map();
+var REPORT_SCRIPT_LOADS = window.REPORT_SCRIPT_LOADS || new Map();
 
 function loadReportScript(url) {
   if (!REPORT_SCRIPT_LOADS.has(url)) {
@@ -665,7 +664,7 @@ async function fetchReport(elId, url, params, signal, render, chart = false) {
     const results = data.results || [];
     if (!el.isConnected || signal.aborted) return false;
     if (chart && results.length && !window.Chart) {
-      await loadReportScript(document.getElementById('reports-widgets').dataset.chartScript);
+      await window.loadCharts();
     }
     if (!el.isConnected || signal.aborted) return false;
     render(results);

@@ -1,3 +1,4 @@
+{% if not sidebar_visit %}
 <!DOCTYPE html>
 <html lang="en" data-theme="tesda" data-sidebar="dark" class="h-full bg-page">
 <head>
@@ -59,6 +60,7 @@
        <body>" reasoning as the theme-flash script right above. -->
   <style>#sidebar{display:none!important}</style>
   {% endif %}
+{% endif %}
   {# Same route->label mapping the sidebar uses for its header/active-item
      label (see the nav_items/ns block further down in <body>) - kept as
      its own small map here rather than hoisting that block up, since this
@@ -82,6 +84,7 @@
     '/setup': 'Setup',
   } %}
   <title>{% if page_titles.get(request.path) %}Archaív - {{ page_titles[request.path] }}{% else %}Archaív{% endif %}</title>
+{% if not sidebar_visit %}
   <link rel="icon" type="image/png" id="favicon-link" href="{{ url_for('static', filename='images/logo-icon-light.png') }}">
   <link rel="apple-touch-icon" href="{{ url_for('static', filename='images/logo-icon.png') }}">
   <script>
@@ -417,7 +420,7 @@
     border: 1px solid var(--color-base-300);
     overflow-y: auto;
     box-shadow: 0 20px 50px -12px rgb(0 0 0 / 0.35), 0 8px 24px -6px rgb(0 0 0 / 0.25);
-    transition: transform 0.25s ease-out;
+    transition: transform 140ms ease-out;
     display: flex;
     flex-direction: column;
   }
@@ -446,16 +449,28 @@
      viewport edge) + the tray's own right-4 gap, so a minimized dock
      never ends up partly under the panel's edge. */
   #checkout-docks-tray {
-    transition: right 0.25s ease-out;
+    transition: right 140ms ease-out;
+  }
+  #sidebar-nav a.htmx-request {
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-primary) 14%, transparent);
+    box-shadow: inset 3px 0 var(--color-primary);
+    transition: none;
+    cursor: progress;
+  }
+  #main-content button.htmx-request { cursor: progress; }
+  @media (prefers-reduced-motion: reduce) {
+    dialog.checkout-modal .modal-box, #checkout-docks-tray { transition: none; }
   }
   body.checkout-panel-open #checkout-docks-tray {
     right: calc(26rem + 2rem);
   }
   </style>
   <script src="{{ url_for('static', filename='js/htmx.min.js') }}"></script>
-  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ asset_url('js/app.js') }}" data-chart-url="{{ asset_url('js/chart.min.js') }}"></script>
 </head>
-<body class="m-0 h-full overflow-hidden bg-base-300">
+{# Skip synchronous snapshots of private page HTML. Back/forward loads fresh data. #}
+<body class="m-0 h-full overflow-hidden bg-base-300" hx-history="false">
 
 
   <div class="app-size-notice flex lg:hidden fixed inset-0 z-[100] bg-page flex-col items-center justify-center gap-4 px-8 text-center">
@@ -475,6 +490,7 @@
        previous notifications" link to /notifications already in its
        dropdown) is the same entry point twice over - keeping just the bell
        removes the "which one do I click" ambiguity. -->
+{% endif %}
   {% set nav_items = [
     ("Dashboard", "/", "grid"),
     ("Inventory", "/assets", "box"),
@@ -506,6 +522,7 @@
     {% set ns.parent_href = "/system" %}
     {% set ns.parent_label = "System" %}
   {% endif %}
+{% if not sidebar_visit %}
   <div class="compact-app-shell hidden lg:flex h-full">
 
     <!-- SIDEBAR -->
@@ -532,6 +549,7 @@
       </div>
 
 
+{% endif %}
       {# One letter per tab, not a 1-9 digit - admin can see 11 tabs, and
          plain Alt+letter collides with pages' own local shortcuts (Alt+N,
          Alt+M, etc), so this uses Alt+Shift+letter, read off each link's
@@ -578,7 +596,7 @@
            response too, so the active-tab highlight and badge counts stay
            correct without a second request. -->
       <nav id="sidebar-nav" aria-label="Main navigation" hx-swap-oob="true"
-           hx-boost="true" hx-target="#main-content" hx-select="#main-content" hx-swap="outerHTML"
+           hx-boost="true" hx-target="#main-content" hx-select="#main-content" hx-swap="outerHTML" hx-sync="this:replace"
            class="flex-1 overflow-y-auto overflow-x-hidden px-3">
 
         {% macro nav_group_label(text) %}
@@ -715,6 +733,7 @@
         </a>
         {% endif %}
       </nav>
+{% if not sidebar_visit %}
 
       {% if staff %}
       <!-- ACCOUNT (bottom of sidebar) -->
@@ -847,6 +866,7 @@
            separation. See --color-page-bg's own comment in input.css. -->
       <div id="content-card" class="flex-1 flex flex-col min-h-0 bg-page rounded-[4.8px] shadow-sm overflow-hidden">
 
+{% endif %}
       {% if staff %}
       <!-- CONTENT HEADER - hx-swap-oob="true" so a boosted nav (see #sidebar-nav
            above) refreshes the title/breadcrumb and notification bell/badge
@@ -1032,6 +1052,7 @@
 
         </div>
       </div>
+{% if not sidebar_visit %}
 
       <!-- Logout confirmation modal -->
       <dialog id="logout-confirm-modal" class="modal">
@@ -2025,6 +2046,7 @@
           <button>close</button>
         </form>
       </dialog>
+{% endif %}
       {% endif %}
 
       <!-- PAGE CONTENT - the boosted swap's primary target (see #sidebar-nav's
@@ -2037,6 +2059,7 @@
         {% block content %}{% endblock %}
       </main>
 
+{% if not sidebar_visit %}
       </div>
       <!-- /CONTENT CARD -->
 
@@ -2185,3 +2208,4 @@
 <!-- Made by Artcin/Karupin/artkaru -->
 </body>
 </html>
+{% endif %}
