@@ -662,31 +662,6 @@ function filterByStaffStatus(status) {
      shared staffAction() helper. -->
 
 <script>
-// Same cold-load spacing workaround as Inventory/Members: replay the initial
-// swap through htmx once so the filter row settles into its post-swap spacing.
-(function () {
-  var params = new URLSearchParams({
-    limit: '{{ limit }}',
-    offset: '{{ offset }}',
-    show_inactive: '{{ "1" if show_inactive else "0" }}',
-    sort_by: '{{ sort_by }}',
-    sort_dir: '{{ sort_dir }}'
-  });
-  {% if request.args.get('q') %}
-  params.set('q', {{ request.args.get('q') | tojson }});
-  {% endif %}
-  {% if request.args.get('role') %}
-  params.set('role', {{ request.args.get('role') | tojson }});
-  {% endif %}
-  {% if request.args.get('department_id') %}
-  params.set('department_id', {{ request.args.get('department_id') | tojson }});
-  {% endif %}
-  htmx.ajax('GET', '/api/v1/staff?' + params.toString(), {
-    target: '#staff-table-container',
-    swap: 'innerHTML'
-  });
-})();
-
 // Keeps the address bar in sync with search/filters/sort/paging - same
 // htmx:configRequest pattern as assets.html/members.html/transactions.html,
 // so a bookmark or hard refresh reproduces the filtered view. Only reacts to
