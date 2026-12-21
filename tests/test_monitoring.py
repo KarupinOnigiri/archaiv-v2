@@ -1202,3 +1202,34 @@ def test_live_requires_recent_authenticated_reader(as_admin, conn, monkeypatch):
         headers["X-RFID-Reader-Connected"] = "0"
         assert client.get(endpoint, headers=headers).headers["X-RFID-Reader-State"] == "disconnected"
         assert client.get(endpoint, headers=headers).headers[ttl] == "0"
+
+
+
+def test_monitoring_accepts_unique_reader_suffix_without_matching_a_collision(
+    client, conn, monkeypatch, asset_id, category_id
+):
+    from tests.conftest import make_asset
+
+    monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
+    enable_monitoring(conn)
+    tail = "001122334455aaff"
+    full = "E2001234" + tail
+    conn.execute("UPDATE assets SET rfid_id=? WHERE id=?", (full, asset_id))
+    conn.commit()
+
+    def detection(tag):
+        response = record_event(client, tag)
+        assert response.status_code == 200
+        return response.get_json()
+
+    assert detection(full)["asset_id"] == asset_id
+    assert detection(" " + tail + " ")["asset_id"] == asset_id
+    assert detection(tail[-8:])["classification"] == "unknown_tag"
+    other = make_asset(conn, category_id, rfid_id="E2001235" + tail)
+    assert detection(tail)["classification"] == "unknown_tag"
+    assert detection(full)["asset_id"] == asset_id
+    conn.execute("UPDATE assets SET deleted_at=datetime('now') WHERE id=?", (other,))
+    conn.commit()
+    assert detection(tail)["asset_id"] == asset_id
+    make_asset(conn, category_id, rfid_id=tail)
+    assert detection(tail)["classification"] == "unknown_tag"

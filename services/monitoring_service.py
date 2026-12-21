@@ -8,6 +8,7 @@ routes/monitoring.py's record endpoint, nga mo-forward diretso ani.
 
 import logging
 import math
+import re
 from datetime import date
 
 from flask import jsonify
@@ -85,6 +86,30 @@ def get_alarm_status(conn):
 # # # RECORD (called by the Pi's RFID listener, via routes/monitoring.py) --
 
 
+def _monitoring_asset(conn, tag):
+    # Some readers report the last 64 bits of a 96-bit EPC. Resolve that
+    # format only when all eligible active matches point to the same asset.
+    # An exact 64-bit tag can collide with a shortened 96-bit tag.
+    if re.fullmatch(r"[0-9A-Fa-f]{16}", tag):
+        candidates = conn.execute(
+            """
+            SELECT id, asset_id, status FROM assets
+            WHERE deleted_at IS NULL AND rfid_id IS NOT NULL
+              AND (UPPER(rfid_id) = UPPER(?)
+                   OR (length(rfid_id) = 24
+                       AND rfid_id NOT GLOB '*[^0-9A-Fa-f]*'
+                       AND substr(UPPER(rfid_id), -16) = UPPER(?)))
+            LIMIT 2
+            """,
+            (tag, tag),
+        ).fetchall()
+        return candidates[0] if len(candidates) == 1 else None
+    return conn.execute(
+        "SELECT id, asset_id, status FROM assets WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL",
+        (tag,),
+    ).fetchone()
+
+
 def record_rfid_event(
     conn,
     rfid_tag_scanned,
@@ -119,10 +144,7 @@ def record_rfid_event(
         if len(delivery_id) != 32 or any(c not in "0123456789abcdef" for c in delivery_id):
             return None, _no_ctx({"error": "Invalid delivery identifier"}, 400)
 
-    asset = conn.execute(
-        "SELECT id, asset_id, status FROM assets WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL",
-        (rfid_tag_scanned,),
-    ).fetchone()
+    asset = _monitoring_asset(conn, rfid_tag_scanned)
 
     member_id = None
     if asset is None:
