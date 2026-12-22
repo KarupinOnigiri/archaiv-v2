@@ -54,6 +54,7 @@ from services.settings_service import (
     get_auto_backup_interval_hours,
     get_archive_purge_days,
     get_alarm_enabled,
+    format_people_code,
     get_staff_code_prefix,
     BARCODE_PREFIX_PATTERN,
 )
@@ -592,7 +593,7 @@ def create_staff(conn, data, staff_id):
             ),
         )
         new_staff_id = cursor.lastrowid
-        generated_code = f"{get_staff_code_prefix(conn)}{new_staff_id:05d}"
+        generated_code = format_people_code(conn, get_staff_code_prefix(conn), new_staff_id)
         conn.execute("UPDATE staff SET staff_code = ? WHERE id = ?", (generated_code, new_staff_id))
         conn.commit()
     except sqlite3.IntegrityError as e:
@@ -1941,7 +1942,8 @@ def _import_staff_rows(reader, header_map, conn, acting_staff_id, created, error
                 ),
             )
             new_id = cursor.lastrowid
-            conn.execute("UPDATE staff SET staff_code = ? WHERE id = ?", (f"{get_staff_code_prefix(conn)}{new_id:05d}", new_id))
+            code = format_people_code(conn, get_staff_code_prefix(conn), new_id)
+            conn.execute("UPDATE staff SET staff_code = ? WHERE id = ?", (code, new_id))
             conn.execute("RELEASE row_import")
             created.append({"row": row_num, "id": new_id, "username": username})
         except sqlite3.IntegrityError as e:
@@ -2427,7 +2429,10 @@ def _force_regenerate_prefixed_codes(conn, prefixes, acting_staff_id):
 
         updated = 0
         for row in rows:
-            new_code = f"{new_prefix}{row['id']:05d}"
+            new_code = (
+                f"{new_prefix}{row['id']:05d}" if table == "assets"
+                else format_people_code(conn, new_prefix, row["id"])
+            )
             if row[code_col] == new_code:
                 continue  # already matches - nothing to do, don't touch barcode_id either
             try:

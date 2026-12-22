@@ -16,6 +16,7 @@ PERMANENT_ASSIGNED_END = "9999-12-31"
 
 # Fallback only - real numbers live in app_settings; a missing row shouldn't crash a login.
 DEFAULT_SETTINGS = {
+    "people_code_offset": 0,
     "session_idle_minutes": 30,
     "session_absolute_hours": 12,
     "max_failed_attempts": 5,
@@ -262,6 +263,12 @@ DEFAULT_STAFF_CODE_PREFIX = "STF"
 # a literal slash would split into two path segments and 404 instead of
 # reaching the route at all.
 BARCODE_PREFIX_PATTERN = r"^[A-Z0-9\-_.#]{2,6}$"
+
+
+def format_people_code(conn, prefix, record_id):
+    """Keep persisted codes zero-based only on installs initialized that way."""
+    offset = get_setting_int("people_code_offset", conn)
+    return f"{prefix}{record_id - offset:05d}"
 
 
 def get_asset_id_prefix(conn=None):

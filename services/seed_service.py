@@ -4,6 +4,7 @@ import logging
 
 # Re-exported from database.py, not stdlib - see routes/assets.py's import for why.
 from database import get_db_connection, sqlite3
+from services.settings_service import format_people_code
 from utils.logger import log_action
 from werkzeug.security import generate_password_hash
 
@@ -98,7 +99,7 @@ def _create_temp_admin(conn):
     member_id = member_cursor.lastrowid
     conn.execute(
         "UPDATE members SET member_code = ? WHERE id = ?",
-        (f"MBR{member_id:05d}", member_id),
+        (format_people_code(conn, "MBR", member_id), member_id),
     )
 
     staff_cursor = conn.execute(
@@ -111,7 +112,7 @@ def _create_temp_admin(conn):
     staff_id = staff_cursor.lastrowid
     conn.execute(
         "UPDATE staff SET staff_code = ? WHERE id = ?",
-        (f"STF{staff_id:05d}", staff_id),
+        (format_people_code(conn, "STF", staff_id), staff_id),
     )
 
     return staff_id, password

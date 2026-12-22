@@ -10,7 +10,7 @@ from werkzeug.security import generate_password_hash
 
 from database import get_db_connection, sqlite3
 from services.seed_service import purge_temp_admin
-from services.settings_service import get_member_code_prefix, get_staff_code_prefix
+from services.settings_service import format_people_code, get_member_code_prefix, get_staff_code_prefix
 from utils.logger import log_action
 from utils.validators import validate_lookup_id
 
@@ -93,6 +93,18 @@ def complete_setup(conn, data, temp_admin):
     temp_admin_member_id = temp_admin["member_id"] if temp_admin else None
 
     try:
+        conn.execute("BEGIN IMMEDIATE")
+        if temp_admin is None and not is_fresh_install(conn):
+            conn.rollback()
+            return None, (jsonify({"error": "Setup has already been completed"}), 403)
+
+        # Historical databases can be empty after recovery or cleanup.
+        # Only a database that has never assigned these IDs starts at zero.
+        if temp_admin is None and not conn.execute(
+            "SELECT 1 FROM sqlite_sequence WHERE name IN ('members', 'staff') AND seq > 0"
+        ).fetchone():
+            conn.execute("INSERT INTO app_settings(key, value) VALUES ('people_code_offset', '1')")
+
         member_cursor = conn.execute(
             """
             INSERT INTO members
@@ -110,7 +122,7 @@ def complete_setup(conn, data, temp_admin):
             ),
         )
         member_id = member_cursor.lastrowid
-        generated_member_code = f"{get_member_code_prefix(conn)}{member_id:05d}"
+        generated_member_code = format_people_code(conn, get_member_code_prefix(conn), member_id)
         conn.execute(
             "UPDATE members SET member_code = ?, barcode_id = ? WHERE id = ?",
             (generated_member_code, generated_member_code, member_id),
@@ -125,7 +137,8 @@ def complete_setup(conn, data, temp_admin):
             (member_id, data["username"], hashed_password),
         )
         new_staff_id = staff_cursor.lastrowid
-        conn.execute("UPDATE staff SET staff_code = ? WHERE id = ?", (f"{get_staff_code_prefix(conn)}{new_staff_id:05d}", new_staff_id))
+        staff_code = format_people_code(conn, get_staff_code_prefix(conn), new_staff_id)
+        conn.execute("UPDATE staff SET staff_code = ? WHERE id = ?", (staff_code, new_staff_id))
 
         # Retires the temp admin in the same transaction, so there's never a window with both.
         # Fully deleted, not soft-deactivated, per product decision - shouldn't linger anywhere.

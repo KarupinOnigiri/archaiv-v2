@@ -15,7 +15,7 @@ import os
 from datetime import datetime
 
 from database import get_db_connection, sqlite3
-from services.settings_service import get_member_code_prefix
+from services.settings_service import format_people_code, get_member_code_prefix
 from utils.exports import sanitize_export_filename
 from utils.formatters import full_name
 from utils.logger import log_action
@@ -290,7 +290,7 @@ def create_member(conn, data, staff_id):
             ),
         )
         new_member_id = cursor.lastrowid
-        generated_code = f"{get_member_code_prefix(conn)}{new_member_id:05d}"
+        generated_code = format_people_code(conn, get_member_code_prefix(conn), new_member_id)
         conn.execute(
             "UPDATE members SET member_code = ?, barcode_id = ? WHERE id = ?",
             (generated_code, custom_barcode or generated_code, new_member_id),
@@ -1429,7 +1429,7 @@ def _import_members_rows(reader, header_map, conn, created, errors, new_departme
                 ),
             )
             new_id = cursor.lastrowid
-            generated_code = f"{get_member_code_prefix(conn)}{new_id:05d}"
+            generated_code = format_people_code(conn, get_member_code_prefix(conn), new_id)
             conn.execute(
                 "UPDATE members SET member_code = ?, barcode_id = ? WHERE id = ?",
                 (generated_code, generated_code, new_id),

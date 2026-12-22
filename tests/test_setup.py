@@ -83,6 +83,22 @@ def test_complete_setup_fresh_install_creates_first_admin_with_no_login(client, 
     assert staff["role"] == "admin"
     assert staff["is_system_seeded"] == 0
     assert staff["username"] == "real_admin"
+    assert staff["staff_code"] == "STF00000"
+    member = conn.execute(
+        "SELECT member_code, barcode_id FROM members WHERE id=?", (staff["member_id"],)
+    ).fetchone()
+    assert tuple(member) == ("MBR00000", "MBR00000")
+
+    from tests.conftest import make_asset, make_staff
+
+    next_staff_id = make_staff(conn, department_id, "in_charge", "next_staff")
+    next_codes = conn.execute("""
+        SELECT s.staff_code, m.member_code, m.barcode_id FROM staff s
+        JOIN members m ON m.id=s.member_id WHERE s.id=?
+    """, (next_staff_id,)).fetchone()
+    assert tuple(next_codes) == ("STF00001", "MBR00001", "MBR00001")
+    asset_id = make_asset(conn)
+    assert conn.execute("SELECT asset_id FROM assets WHERE id=?", (asset_id,)).fetchone()[0] == "AST00001"
 
 
 def test_complete_setup_fresh_install_missing_field_is_rejected(client, conn, department_id):
