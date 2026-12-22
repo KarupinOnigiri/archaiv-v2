@@ -87,27 +87,33 @@ def get_alarm_status(conn):
 
 
 def _monitoring_asset(conn, tag):
-    # Some readers report the last 64 bits of a 96-bit EPC. Resolve that
-    # format only when all eligible active matches point to the same asset.
-    # An exact 64-bit tag can collide with a shortened 96-bit tag.
-    if re.fullmatch(r"[0-9A-Fa-f]{16}", tag):
-        candidates = conn.execute(
-            """
-            SELECT id, asset_id, status FROM assets
-            WHERE deleted_at IS NULL AND rfid_id IS NOT NULL
-              AND (UPPER(rfid_id) = UPPER(?)
-                   OR (length(rfid_id) = 24
-                       AND rfid_id NOT GLOB '*[^0-9A-Fa-f]*'
-                       AND substr(UPPER(rfid_id), -16) = UPPER(?)))
-            LIMIT 2
-            """,
-            (tag, tag),
-        ).fetchall()
-        return candidates[0] if len(candidates) == 1 else None
-    return conn.execute(
-        "SELECT id, asset_id, status FROM assets WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL",
+    # Match the full EPC as reported by the reader, regardless of length.
+    exact = conn.execute(
+        """
+        SELECT id, asset_id, status FROM assets
+        WHERE UPPER(rfid_id) = UPPER(?) AND deleted_at IS NULL
+        LIMIT 2
+        """,
         (tag,),
-    ).fetchone()
+    ).fetchall()
+    if exact:
+        return exact[0] if len(exact) == 1 else None
+
+    # Compatibility for inventory still storing a 96-bit EPC after the
+    # physical tag was reprogrammed to its last 64 bits.
+    if not re.fullmatch(r"[0-9A-Fa-f]{16}", tag):
+        return None
+    candidates = conn.execute(
+        """
+        SELECT id, asset_id, status FROM assets
+        WHERE deleted_at IS NULL AND length(rfid_id) = 24
+          AND rfid_id NOT GLOB '*[^0-9A-Fa-f]*'
+          AND substr(UPPER(rfid_id), -16) = UPPER(?)
+        LIMIT 2
+        """,
+        (tag,),
+    ).fetchall()
+    return candidates[0] if len(candidates) == 1 else None
 
 
 def record_rfid_event(

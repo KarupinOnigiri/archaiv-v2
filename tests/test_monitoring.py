@@ -1231,5 +1231,19 @@ def test_monitoring_accepts_unique_reader_suffix_without_matching_a_collision(
     conn.execute("UPDATE assets SET deleted_at=datetime('now') WHERE id=?", (other,))
     conn.commit()
     assert detection(tail)["asset_id"] == asset_id
-    make_asset(conn, category_id, rfid_id=tail)
-    assert detection(tail)["classification"] == "unknown_tag"
+    short_asset = make_asset(conn, category_id, rfid_id=tail)
+    assert detection(tail)["asset_id"] == short_asset
+    assert detection(full)["asset_id"] == asset_id
+
+
+def test_monitoring_matches_complete_epcs_of_different_lengths(client, conn, monkeypatch, category_id):
+    from tests.conftest import make_asset
+
+    monkeypatch.setenv("RFID_LISTENER_KEY", LISTENER_KEY)
+    enable_monitoring(conn)
+    for byte_count in (4, 8, 12, 16, 20, 32):
+        epc = bytes(range(byte_count)).hex()
+        asset_id = make_asset(conn, category_id, rfid_id=epc)
+        response = record_event(client, epc.upper())
+        assert response.status_code == 200
+        assert response.get_json()["asset_id"] == asset_id

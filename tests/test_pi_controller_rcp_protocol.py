@@ -112,3 +112,17 @@ def test_build_frame_round_trips_through_parse_frames():
     frames, remainder = rcp_protocol.parse_frames(frame_bytes)
     assert remainder == b""
     assert frames == [(rcp_protocol.CID1_READ_UII, 0x00, b"")]
+
+
+
+def test_tag_frames_preserve_the_entire_epc_at_multiple_lengths():
+    for byte_count in (4, 8, 12, 16, 20, 32):
+        epc = bytes(range(byte_count))
+        pc = ((byte_count // 2) << 11).to_bytes(2, "big")
+        info = b"\x00" + pc + epc + b"\xc9"
+        body = bytes.fromhex("CCFFFF2002") + bytes([len(info)]) + info
+        frames, remainder = rcp_protocol.parse_frames(body + bytes([rcp_protocol.checksum(body)]))
+        assert remainder == b""
+        assert len(frames) == 1
+        assert rcp_protocol.extract_tag_id(*frames[0]) == epc.hex().upper()
+        assert rcp_protocol.extract_rssi_dbm(*frames[0]) == -55
